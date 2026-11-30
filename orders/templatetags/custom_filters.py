@@ -6,6 +6,14 @@ from orders.utils import format_cislo_bedny
 
 register = template.Library()
 
+
+@register.filter
+def duration_hms(value):
+    """Celkové sekundy jako h:mm:ss; hodiny mohou přesáhnout 24."""
+    hours, remainder = divmod(int(value or 0), 3600)
+    minutes, seconds = divmod(remainder, 60)
+    return f'{hours}:{minutes:02d}:{seconds:02d}'
+
 @register.filter(name='mereni_hodnota')
 def mereni_hodnota(value):
     """Display all measured decimal places without padding with trailing zeros."""

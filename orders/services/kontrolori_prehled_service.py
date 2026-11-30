@@ -11,11 +11,16 @@ from django.utils import timezone
 from orders.choices import StavBednyChoice, UvolneniKontrolyChoice
 from orders.models import Bedna, KontrolaBedny
 from orders.services.history_service import history_transitions_to_qs
+from orders.services.kontrolori_casy_service import build_kontrolori_casy
 
 
 DOKONCENI_KONTROLY_REASON = 'Dokončení kontroly bedny tlačítkem.'
 RUCNI_ZKONTROLOVANO_REASON = 'Ruční nastavení Zkontrolováno v administraci.'
 REPORT_TIMEZONE = ZoneInfo('Europe/Prague')
+
+
+def _empty_counts():
+    return {'completed': 0, 'resolved': 0, 'estimated_seconds': 0}
 
 
 def build_kontrolori_prehled(*, today=None):
@@ -50,10 +55,20 @@ def build_kontrolori_prehled(*, today=None):
         )
         for row in counts:
             user_id = row['history_user_id']
-            daily_counts.setdefault((row['day'], user_id), {'completed': 0, 'resolved': 0})[field] += row['count']
-            totals.setdefault(user_id, {'completed': 0, 'resolved': 0})[field] += row['count']
+            daily_counts.setdefault((row['day'], user_id), _empty_counts())[field] += row['count']
+            totals.setdefault(user_id, _empty_counts())[field] += row['count']
 
-    users = get_user_model().objects.in_bulk(user_id for user_id in totals if user_id is not None)
+    estimated = build_kontrolori_casy(
+        completions=completions, start_dt=start_dt, end_dt=end_dt, report_timezone=REPORT_TIMEZONE,
+    )
+    user_ids = set(totals) | {user_id for day, user_id in estimated}
+    users = get_user_model().objects.in_bulk(user_id for user_id in user_ids if user_id is not None)
+    for (day, user_id), seconds in estimated.items():
+        # Historická vazba na měřiče může přežít smazání jeho účtu.
+        user_id = user_id if user_id in users else None
+        daily_counts.setdefault((day, user_id), _empty_counts())['estimated_seconds'] += seconds
+        totals.setdefault(user_id, _empty_counts())['estimated_seconds'] += seconds
+
     names = {
         user_id: (user.get_full_name().strip() or user.get_username())
         for user_id, user in users.items()
@@ -66,16 +81,18 @@ def build_kontrolori_prehled(*, today=None):
         day = today - timedelta(days=offset)
         rows = [
             {'user_id': user_id, 'name': names[user_id],
-             **daily_counts.get((day, user_id), {'completed': 0, 'resolved': 0})}
+             **daily_counts.get((day, user_id), _empty_counts())}
             for user_id in user_ids
         ]
         days.append({
             'date': day, 'rows': rows,
             'completed': sum(row['completed'] for row in rows),
             'resolved': sum(row['resolved'] for row in rows),
+            'estimated_seconds': sum(row['estimated_seconds'] for row in rows),
         })
     return {
         'start_date': start, 'end_date': today, 'summary': summary, 'days': days,
         'completed': sum(row['completed'] for row in summary),
         'resolved': sum(row['resolved'] for row in summary),
+        'estimated_seconds': sum(row['estimated_seconds'] for row in summary),
     }

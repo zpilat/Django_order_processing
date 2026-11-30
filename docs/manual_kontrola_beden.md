@@ -42,7 +42,7 @@ Před zápisem ověřte číslo, zákazníka, artikl a rozměr. Pořadí bedny s
 
 Sekce **Naměřené hodnoty a jednotlivé zkoušky** nabízí Ohyb, Krut, Prohyb po TZ, Prohyb po koulení, Prohyb po rovnání, Tvrdost povrchu, Tvrdost jádra a Vrstva.
 
-V zákaznickém nastavení lze evidovat [doby trvání zkoušek](manual_ciselniky.md#doby-trvání-zkoušek) ve formátu **mm:ss**. Prohyb, krut a ohyb mají čas pro všechny vzorky z jedné bedny; tvrdosti a vrstva pro jedno měření na jednom vrutu. Zatím se z těchto hodnot celková doba kontroly nepočítá a průběh kontroly se nemění.
+V zákaznickém nastavení lze evidovat [doby trvání zkoušek](manual_ciselniky.md#doby-trvání-zkoušek) ve formátu **mm:ss**. Prohyb, krut a ohyb mají čas pro všechny vzorky z jedné bedny; tvrdosti a vrstva pro jedno měření na jednom vrutu. [Přehled kontrolorů](manual_prehledy_a_ukazatele.md#orientační-doby-měření) z nich počítá orientační doby podle měřiče a dne měření. Chybějící čas znamená nulu bez upozornění. Běžné zkoušky se započtou po dokončení kontroly, prohyb po koulení a po rovnání přímo při zápisu. Samotné opravy čas nepřidávají; další dokončený výrobní cyklus umožní započítat nově zapsané nebo přepsané hodnoty. Průběh kontroly se nemění.
 
 **Prohyb po koulení a Prohyb po rovnání** se nově nabízejí až při červeném výsledku celého vzorku **Prohybu po TZ**, s ohledem na zákaznické meze a povolený počet křivých. Bez měření po TZ, při vyhovujícím nebo oranžovém QS výsledku se prázdné navazující zkoušky nezobrazují. Pokud už konkrétní navazující zkouška má uložené hodnoty, zůstává viditelná. Nabídka se řídí samotným výsledkem po TZ i po následném úspěšném vyrovnání; neřídí se ručně nastaveným stavem Rovnání.
 

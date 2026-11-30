@@ -1,4 +1,5 @@
-from datetime import date, datetime, timezone as datetime_timezone
+from datetime import date, datetime, timedelta, timezone as datetime_timezone
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -8,12 +9,13 @@ from django.contrib.auth import get_user_model
 from django.test import RequestFactory, override_settings
 from django.urls import reverse
 
-from orders.choices import StavBednyChoice as State, UvolneniKontrolyChoice as Release
-from orders.models import Bedna, KontrolaBedny
+from orders.choices import StavBednyChoice as State, UvolneniKontrolyChoice as Release, TypZkouskyChoice as Test
+from orders.models import Bedna, KontrolaBedny, MereniBedny
 from orders.services.kontrolori_prehled_service import (
     build_kontrolori_prehled, DOKONCENI_KONTROLY_REASON, RUCNI_ZKONTROLOVANO_REASON,
 )
 from orders.tests.test_kontrola_bedny import KontrolaBednyTestBase
+from orders.templatetags.custom_filters import duration_hms
 
 
 @override_settings(TIME_ZONE='Europe/Prague', SECURE_SSL_REDIRECT=False)
@@ -62,8 +64,8 @@ class KontroloriPrehledTests(KontrolaBednyTestBase):
         report = self.report()
         self.assertEqual(report['completed'], 2)
         self.assertEqual(report['summary'], [
-            {'user_id': self.finisher.pk, 'name': 'Jan Novák', 'completed': 1, 'resolved': 0},
-            {'user_id': self.user.pk, 'name': 'kontrolor', 'completed': 1, 'resolved': 0},
+            {'user_id': self.finisher.pk, 'name': 'Jan Novák', 'completed': 1, 'resolved': 0, 'estimated_seconds': 0},
+            {'user_id': self.user.pk, 'name': 'kontrolor', 'completed': 1, 'resolved': 0, 'estimated_seconds': 0},
         ])
         day = next(day for day in report['days'] if day['date'] == date(2026, 11, 3))
         self.assertEqual(day['rows'][0]['completed'], 1)
@@ -164,7 +166,7 @@ class KontroloriPrehledTests(KontrolaBednyTestBase):
         self.assertEqual(report['resolved'], 3)
         self.assertEqual(len(report['summary']), 3)
         self.assertEqual(report['summary'][-1], {
-            'user_id': None, 'name': 'Neznámý uživatel', 'completed': 0, 'resolved': 1,
+            'user_id': None, 'name': 'Neznámý uživatel', 'completed': 0, 'resolved': 1, 'estimated_seconds': 0,
         })
 
     def test_empty_report_has_all_days_and_handles_year_boundary(self):
@@ -201,3 +203,223 @@ class KontroloriPrehledTests(KontrolaBednyTestBase):
             request, self.bedna, SimpleNamespace(changed_data=['stav_bedny']), change=True,
         )
         self.assertEqual(self.bedna.history.first().history_change_reason, RUCNI_ZKONTROLOVANO_REASON)
+
+    def rates(self, **seconds):
+        customer = self.bedna.zakazka.kamion_prijem.zakaznik
+        for field, value in seconds.items():
+            setattr(customer, field, timedelta(seconds=value) if value is not None else None)
+        customer.save(update_fields=list(seconds))
+
+    def measurement(self, kind, timestamp, *, user='default', value='1'):
+        instant = datetime.fromisoformat(timestamp)
+        if instant.tzinfo is None:
+            instant = instant.replace(tzinfo=ZoneInfo('Europe/Prague'))
+        author = self.user if user == 'default' else user
+        measurement = MereniBedny(
+            kontrola=self.control, typ_zkousky=kind, hodnota=Decimal(value),
+            poradi=self.control.mereni.filter(typ_zkousky=kind).count() + 1,
+            zmeril=author, zmereno_at=instant,
+        )
+        measurement._history_date = instant
+        measurement._history_user = author
+        measurement.save()
+        return measurement
+
+    def rewrite(self, measurement, timestamp, *, value='2', user=None, delete=False):
+        measurement._history_date = datetime.fromisoformat(timestamp).replace(tzinfo=ZoneInfo('Europe/Prague'))
+        measurement._history_user = user or self.finisher
+        if delete:
+            measurement.delete()
+        else:
+            measurement.hodnota = Decimal(value)
+            measurement.save()
+
+    def complete(self, timestamp='2026-11-02T12:00'):
+        return self.event(Bedna, timestamp, State.ZKONTROLOVANO, user=self.finisher.pk,
+                          history_change_reason=DOKONCENI_KONTROLY_REASON)
+
+    def test_durations_use_whole_sample_for_mechanical_tests_and_each_hardness_or_layer_value(self):
+        self.rates(doba_ohyb=120, doba_krut=180, doba_prohyb=240,
+                   doba_tvrdost_jadra=30, doba_tvrdost_povrchu=45, doba_vrstva=60)
+        self.event(Bedna, '2026-11-01T08:00', State.ZAKALENO, kind='+')
+        for kind in (Test.OHYB, Test.KRUT, Test.PROHYB_PO_TZ, Test.TVRDOST_JADRA, Test.TVRDOST_POVRCHU, Test.VRSTVA):
+            for _ in range(2):
+                self.measurement(kind, '2026-11-01T10:00')
+        self.complete()
+        report = self.report()
+        self.assertEqual(report['estimated_seconds'], 810)
+        people = {row['user_id']: row for row in report['summary']}
+        self.assertEqual(people[self.user.pk]['estimated_seconds'], 810)
+        self.assertEqual(people[self.user.pk]['completed'], 0)
+        self.assertEqual(people[self.finisher.pk]['estimated_seconds'], 0)
+        self.assertEqual(people[self.finisher.pk]['completed'], 1)
+        day = next(day for day in report['days'] if day['date'] == date(2026, 11, 1))
+        self.assertEqual(day['estimated_seconds'], 810)
+        self.assertEqual(sum(day['estimated_seconds'] for day in report['days']), 810)
+
+    def test_whole_sample_is_shared_between_measurers_and_days_without_multiplying_the_rate(self):
+        self.rates(doba_ohyb=101)
+        self.event(Bedna, '2026-11-01T08:00', State.ZAKALENO, kind='+')
+        self.measurement(Test.OHYB, '2026-11-01T10:00')
+        self.measurement(Test.OHYB, '2026-11-02T10:00', user=self.finisher)
+        self.complete()
+        report = self.report()
+        self.assertEqual(report['estimated_seconds'], 101)
+        self.assertEqual(sorted(row['estimated_seconds'] for row in report['summary']), [50, 51])
+        self.assertEqual(sum(day['estimated_seconds'] for day in report['days']), 101)
+
+    def test_corrections_and_later_deletion_do_not_move_or_erase_completed_work(self):
+        self.rates(doba_tvrdost_jadra=30)
+        self.event(Bedna, '2026-11-01T08:00', State.ZAKALENO, kind='+')
+        item = self.measurement(Test.TVRDOST_JADRA, '2026-11-01T10:00')
+        self.rewrite(item, '2026-11-01T11:00')
+        self.complete()
+        self.rewrite(item, '2026-11-03T11:00', delete=True)
+        report = self.report()
+        self.assertEqual(report['estimated_seconds'], 30)
+        self.assertEqual(next(row for row in report['summary'] if row['user_id'] == self.user.pk)['estimated_seconds'], 30)
+        self.assertEqual(next(row for row in report['summary'] if row['user_id'] == self.finisher.pk)['estimated_seconds'], 0)
+
+    def test_values_deleted_before_completion_and_future_writes_are_excluded(self):
+        self.rates(doba_tvrdost_jadra=30)
+        self.event(Bedna, '2026-11-01T08:00', State.ZAKALENO, kind='+')
+        item = self.measurement(Test.TVRDOST_JADRA, '2026-11-01T10:00')
+        self.rewrite(item, '2026-11-01T11:00', delete=True)
+        self.complete()
+        self.measurement(Test.TVRDOST_JADRA, '2026-11-03T10:00')
+        self.assertEqual(self.report()['estimated_seconds'], 0)
+
+    def test_repeat_cycle_counts_rewritten_values_for_the_new_author_but_not_untouched_old_values(self):
+        self.rates(doba_tvrdost_jadra=30)
+        self.event(Bedna, '2026-11-01T08:00', State.ZAKALENO, kind='+')
+        item = self.measurement(Test.TVRDOST_JADRA, '2026-11-01T10:00')
+        self.measurement(Test.TVRDOST_JADRA, '2026-11-01T10:01')
+        self.complete()
+        self.rewrite(item, '2026-11-03T10:00', value='2')  # Oprava před návratem do výroby.
+        self.event(Bedna, '2026-11-04T08:00', State.ZAKALENO)
+        self.event(Bedna, '2026-11-04T08:30', State.ZAKALENO)  # Běžné uložení nezačíná cyklus.
+        self.rewrite(item, '2026-11-04T09:00', value='2')  # Nezměněné save není měření.
+        self.rewrite(item, '2026-11-04T10:00', value='3')
+        self.rewrite(item, '2026-11-04T11:00', value='4', user=self.user)
+        self.assertEqual(self.report()['estimated_seconds'], 60)
+        self.complete('2026-11-05T12:00')
+        report = self.report()
+        self.assertEqual(report['estimated_seconds'], 90)
+        people = {row['user_id']: row['estimated_seconds'] for row in report['summary']}
+        self.assertEqual(people, {self.finisher.pk: 30, self.user.pk: 60})
+        item.refresh_from_db()
+        self.assertEqual(item.zmeril, self.user)  # Historii ani původní měření přehled nepřepisuje.
+        self.assertEqual(item.zmereno_at.date(), date(2026, 11, 1))
+
+    def test_repeat_after_first_completion_outside_period_does_not_recharge_old_work(self):
+        self.rates(doba_ohyb=120)
+        self.event(Bedna, '2026-10-01T08:00', State.ZAKALENO, kind='+')
+        item = self.measurement(Test.OHYB, '2026-10-01T10:00')
+        self.complete('2026-10-02T12:00')
+        self.event(Bedna, '2026-11-01T08:00', State.ZAKALENO)
+        self.rewrite(item, '2026-11-01T10:00')
+        self.complete()
+        report = self.report()
+        self.assertEqual(report['estimated_seconds'], 120)
+        self.assertEqual(report['summary'], [
+            {'user_id': self.finisher.pk, 'name': 'Jan Novák', 'completed': 1, 'resolved': 0, 'estimated_seconds': 120},
+        ])
+
+    def test_manual_completion_dispatch_returns_and_resolutions_add_no_measurement_time(self):
+        self.rates(doba_ohyb=120)
+        self.event(Bedna, '2026-11-01T08:00', State.ZAKALENO, kind='+')
+        self.measurement(Test.OHYB, '2026-11-01T10:00')
+        self.event(Bedna, '2026-11-02T12:00', State.ZKONTROLOVANO,
+                   history_change_reason=RUCNI_ZKONTROLOVANO_REASON)
+        self.event(Bedna, '2026-11-03T08:00', State.K_EXPEDICI)
+        self.event(Bedna, '2026-11-04T08:00', State.ZKONTROLOVANO)
+        self.event(KontrolaBedny, '2026-11-01T08:00', Release.NESHODA, kind='+')
+        self.event(KontrolaBedny, '2026-11-03T08:00', Release.UVOLNENO)
+        self.assertEqual(self.report()['estimated_seconds'], 0)
+
+    def test_rolling_and_straightening_count_immediately_without_completion_or_resolution(self):
+        self.rates(doba_ohyb=120, doba_prohyb=240)
+        self.measurement(Test.OHYB, '2026-11-01T10:00')
+        first = self.measurement(Test.PROHYB_PO_KOULENI, '2026-11-01T10:01')
+        self.measurement(Test.PROHYB_PO_KOULENI, '2026-11-01T10:02')
+        self.measurement(Test.PROHYB_PO_ROVNANI, '2026-11-02T10:01', user=self.finisher)
+        self.rewrite(first, '2026-11-03T10:00')
+        report = self.report()
+        self.assertEqual(report['completed'], 0)
+        self.assertEqual(report['resolved'], 0)
+        self.assertEqual(report['estimated_seconds'], 480)
+        self.assertEqual({row['user_id']: row['estimated_seconds'] for row in report['summary']},
+                         {self.finisher.pk: 240, self.user.pk: 240})
+
+    def test_followup_time_is_not_added_again_on_completion_or_resolution(self):
+        self.rates(doba_prohyb=240)
+        self.event(Bedna, '2026-11-01T08:00', State.ZAKALENO, kind='+')
+        item = self.measurement(Test.PROHYB_PO_KOULENI, '2026-11-01T10:00')
+        self.complete()
+        self.event(KontrolaBedny, '2026-11-01T08:00', Release.NESHODA, kind='+')
+        self.event(KontrolaBedny, '2026-11-03T08:00', Release.UVOLNENO)
+        self.assertEqual(self.report()['estimated_seconds'], 240)
+        self.event(Bedna, '2026-11-04T08:00', State.ZAKALENO)
+        self.rewrite(item, '2026-11-04T10:00')
+        self.complete('2026-11-05T12:00')
+        self.assertEqual(self.report()['estimated_seconds'], 480)
+
+    def test_followup_date_limits_use_prague_time_and_do_not_recount_old_values(self):
+        self.rates(doba_prohyb=240)
+        self.measurement(Test.PROHYB_PO_KOULENI, '2026-10-19T21:59:59+00:00')
+        self.measurement(Test.PROHYB_PO_ROVNANI, '2026-10-19T22:00:00+00:00')
+        self.measurement(Test.PROHYB_PO_TZ, '2026-11-17T23:30:00+00:00')
+        self.measurement(Test.PROHYB_PO_ROVNANI, '2026-11-18T23:00:00+00:00')
+        report = self.report()
+        self.assertEqual(report['estimated_seconds'], 240)
+        self.assertEqual(report['days'][-1]['estimated_seconds'], 240)
+
+    def test_missing_rates_are_silent_zero_and_unknown_measurers_stay_unknown(self):
+        self.measurement(Test.PROHYB_PO_KOULENI, '2026-11-01T10:00', user=None)
+        self.assertEqual(self.report()['estimated_seconds'], 0)
+        self.rates(doba_prohyb=240)
+        report = self.report()
+        self.assertEqual(report['summary'], [
+            {'user_id': None, 'name': 'Neznámý uživatel', 'completed': 0, 'resolved': 0, 'estimated_seconds': 240},
+        ])
+        self.client.force_login(self.user)
+        with patch('orders.services.kontrolori_prehled_service.timezone.localdate', return_value=self.today):
+            response = self.client.get(self.url)
+        self.assertContains(response, 'Orientační doba měření (h:mm:ss)')
+        self.assertContains(response, '0:04:00')
+        self.assertNotContains(response, 'neúplný odhad')
+        self.assertEqual(duration_hms(25 * 3600 + 61), '25:01:01')
+
+    def test_deleted_measurer_does_not_crash_or_transfer_work_to_the_finisher(self):
+        self.rates(doba_tvrdost_jadra=30)
+        author = get_user_model().objects.create_user('smazany')
+        self.event(Bedna, '2026-11-01T08:00', State.ZAKALENO, kind='+')
+        self.measurement(Test.TVRDOST_JADRA, '2026-11-01T10:00', user=author)
+        self.complete()
+        author.delete()
+        report = self.report()
+        self.assertEqual(report['estimated_seconds'], 30)
+        self.assertEqual(report['summary'][-1], {
+            'user_id': None, 'name': 'Neznámý uživatel', 'completed': 0, 'resolved': 0, 'estimated_seconds': 30,
+        })
+        self.assertEqual(report['summary'][0]['estimated_seconds'], 0)
+
+    def test_sample_shared_across_period_boundary_is_not_charged_in_full(self):
+        self.rates(doba_ohyb=120)
+        self.event(Bedna, '2026-10-19T08:00', State.ZAKALENO, kind='+')
+        self.measurement(Test.OHYB, '2026-10-19T10:00')
+        self.measurement(Test.OHYB, '2026-10-20T10:00')
+        self.complete()
+        report = self.report()
+        self.assertEqual(report['estimated_seconds'], 60)
+        self.assertEqual(report['days'][-1]['estimated_seconds'], 60)
+
+    def test_current_rates_recalculate_old_measurements_without_modifying_history(self):
+        item = self.measurement(Test.PROHYB_PO_KOULENI, '2026-11-01T10:00')
+        histories = list(item.history.values())
+        self.assertEqual(self.report()['estimated_seconds'], 0)
+        self.rates(doba_prohyb=120)
+        self.assertEqual(self.report()['estimated_seconds'], 120)
+        self.rates(doba_prohyb=180)
+        self.assertEqual(self.report()['estimated_seconds'], 180)
+        self.assertEqual(list(item.history.values()), histories)

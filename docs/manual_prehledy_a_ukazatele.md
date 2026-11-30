@@ -14,7 +14,7 @@ Návod vysvětluje, co jednotlivé přehledy počítají, ke kterému okamžiku 
 | Přehled výroby a Historie výroby | Deník kroků na TQF XL1 a TQF XL2 | Evidované vsázky, produkci podle prvního použití bedny na zařízení a vypočtené prostoje. |
 | Využití roštů dle zákazníků | Hmotnosti beden a jejich evidované podíly v krocích pecí | Průměr kg na rošt nebo zákaznický podíl roštu. |
 | Historie rovnání | Historie změn Rovnání na Vyrovnaná | Počet různých beden, které v období přešly na Vyrovnaná. |
-| Přehled kontrolorů | Historie všech dokončení kontrol a přechodů z Neshody do uvolnění | Denní počty za kontrolory za posledních 30 kalendářních dní včetně dneška, včetně opakovaných kontrol stejné bedny. |
+| Přehled kontrolorů | Historie dokončení kontrol, přechodů z Neshody do uvolnění a měření; aktuální zákaznické doby zkoušek | Denní počty a orientační doby měření za kontrolory za posledních 30 kalendářních dní včetně dneška. |
 | Rozpracovanosti v administraci | Uložený výběr beden a snímek čtyř stavových polí | Které bedny byly vybrané při pořízení snímku; ostatní údaje nejsou kompletně zmrazené. |
 
 **Současný stav skladu, výkon výroby a výdej za měsíc jsou různé veličiny.** Jedna bedna může být dnes na skladě, mít průchod pecí minulý měsíc a být expedovaná až příští měsíc.
@@ -338,15 +338,15 @@ Při ověřování si poznamenejte název přehledu, rok/měsíc nebo rozsah dn�
 
 ## 14. Přehled kontrolorů
 
-Položka **Přehled kontrolorů** je poslední v menu **PŘEHLEDY**. Nahoře je samostatná karta **Souhrn za posledních 30 dní**: každý kontrolor má jeden řádek s celkovým počtem dokončených kontrol a vyřešených neshod za období. Poslední řádek uvádí součty obou typů za všechny kontrolory.
+Položka **Přehled kontrolorů** je poslední v menu **PŘEHLEDY**. Nahoře je samostatná karta **Souhrn za posledních 30 dní**: každý kontrolor má jeden řádek s celkovým počtem dokončených kontrol, vyřešených neshod a **Orientační dobou měření (h:mm:ss)** za období. Poslední řádek uvádí součty všech tří údajů za všechny kontrolory.
 
-Pod souhrnem je karta **Denní přehled podle kontrolorů**: každý den tvoří jeden řádek, vlevo je datum a vedle sebe jsou skupiny **Dokončené kontroly beden** a **Vyřešené neshody**. Pod každou skupinou jsou sloupce jednotlivých kontrolorů ve stejném pořadí a sloupec **Celkem** za daný den a typ údaje. Vysvětlení pravidel a omezení starší historie je až pod oběma kartami.
+Pod souhrnem je karta **Denní přehled podle kontrolorů**: každý den tvoří jeden řádek, vlevo je datum a vedle sebe jsou skupiny **Dokončené kontroly beden**, **Vyřešené neshody** a **Orientační doba měření (h:mm:ss)**. Pod každou skupinou jsou sloupce jednotlivých kontrolorů ve stejném pořadí a sloupec **Celkem** za daný den a typ údaje. Vysvětlení pravidel a omezení starší historie je až pod oběma kartami.
 
 Přehled používá stejné firemní barvy jako ostatní přehledy: modré úvodní záhlaví se žlutým textem, žluté názvy karet a modrá záhlaví sloupců se žlutým textem. Na širokých obrazovkách má omezenou šířku a je vycentrovaný, aby jména a počty zůstaly blízko sebe. Čísla jsou zarovnaná na střed, nuly v denním přehledu mají méně výrazný text. Názvy sloupců a jednotlivé dny oddělují vodorovné čáry. Datum je od dokončených kontrol oddělené stejnou svislou čárou jako obě skupiny údajů od sebe. Denní tabulka zobrazuje všech 30 dní v plné výšce bez vnitřního svislého posouvání; podle potřeby se posouvá celá stránka. Na menších obrazovkách nebo při větším počtu kontrolorů lze tabulku posouvat vodorovně.
 
 Otevřete **PŘEHLEDY → Přehled kontrolorů** nebo v administraci **Přehledy kontroly → Přehled kontrolorů** (`/prehled-kontroloru/`). Odkaz v administraci je za Přehledem neshod a otevírá se v nové kartě. Přístup do samotného přehledu vyžaduje přihlášení, bez dalšího modelového oprávnění, stejně jako ostatní souhrnné dashboardy; vstup do administrace navíc vyžaduje staff. Období je vždy **dnešek a předchozích 29 kalendářních dní**, podle času **Europe/Prague**, včetně víkendů a svátků. Nejde o posledních 720 hodin ani posledních 30 pracovních dní. Filtr období není dostupný.
 
-Sloupce kontrolorů zahrnují každého uživatele, který má v období alespoň jednu započítanou událost libovolného z obou typů. Denní rozpis jde od dneška zpět a obsahuje všech 30 dní, včetně nulových dnů a nulových počtů těchto uživatelů. Uživatelé se rozlišují podle účtu, i když mají stejné jméno. Zobrazuje se současné celé jméno, případně přihlašovací jméno. Chybějící autor patří pod **Neznámý uživatel**; jeho práci nepřebírá zakladatel kontroly ani poslední editor.
+Sloupce kontrolorů zahrnují každého uživatele, který má v období alespoň jednu započítanou událost nebo měření, i když nemá žádnou dokončenou kontrolu nebo má nulovou časovou sazbu. Denní rozpis jde od dneška zpět a obsahuje všech 30 dní, včetně nulových dnů a nulových údajů těchto uživatelů. Uživatelé se rozlišují podle účtu, i když mají stejné jméno. Zobrazuje se současné celé jméno, případně přihlašovací jméno. Chybějící autor patří pod **Neznámý uživatel**; jeho práci nepřebírá zakladatel kontroly ani dokončující kontrolor.
 
 | Ukazatel | Pravidlo započtení |
 | --- | --- |
@@ -360,6 +360,24 @@ Samotný návrat z K expedici na Zkontrolováno, opakované uložení ani oprava
 Samotná změna Uvolněno na QS s odchylkou nebo naopak ani uložení poznámky nezvyšuje počet vyřešených neshod. Počítají se přechody rozhodnutí v historii kontroly, nikoli počet snapshotů Evidence neshod nebo jednotlivých důvodů. Jedno uvolnění bedny s více důvody znamená jedno vyřešení.
 
 **Oba typy údajů se mohou týkat stejné bedny a nesčítají se do celkového počtu beden.** Například první kontrola s Neshodou v pondělí patří dokončujícímu kontrolorovi v pondělí; následné uvolnění ve středu patří uvolňujícímu kontrolorovi ve středu.
+
+### Orientační doby měření
+
+Výpočet používá aktuální [doby zkoušek zákazníka](manual_ciselniky.md#doby-trvání-zkoušek). Chybějící doba znamená **nulu bez upozornění**. Změna zákaznického času se projeví při dalším obnovení přehledu i zpětně. Nejde o skutečně naměřenou délku práce ani o pracovní dobu kontrolora.
+
+| Zkouška | Započtení orientační doby |
+| --- | --- |
+| Ohyb, krut a prohyb po TZ | Jedna zákaznická doba za celý vzorek každé zkoušky v dokončeném cyklu kontroly. |
+| Tvrdost jádra, tvrdost povrchu a vrstva | Zákaznická doba krát počet uložených hodnot dané zkoušky při dokončení cyklu. |
+| Prohyb po koulení a po rovnání | Každá fáze samostatně používá jednu dobu prohybu za celý vzorek. První zápis fáze se započítá přímo, bez čekání na dokončení kontroly nebo vyřešení Neshody. |
+
+Čas se připisuje **měřiči a ke dni měření**, podle Europe/Prague. Počet dokončených kontrol naproti tomu zůstává u autora a dne dokončení. Proto může mít uživatel čas měření i bez dokončené kontroly a datum času se může lišit od data dokončení. Pokud celý vzorek ohybu, krutu nebo některé fáze prohybu měřilo více lidí či ve více dnech, jedna zákaznická doba se mezi ně rozdělí v poměru počtu hodnot. Rozdělení na celé sekundy zachovává celkovou dobu zkoušky; zbylé sekundy dostanou největší zlomkové podíly, při shodě dřívější zápisy. Souhrny se zobrazují jako **h:mm:ss**, například **1:02:30**, i nad 24 hodin.
+
+Běžné zkoušky se započítají až při dokončení uznaném stejnými pravidly jako počet kontrol, včetně výsledku Neshoda. Výpočet čte tehdejší stav z historie; pozdější oprava nebo smazání hodnot již započtenou práci neodstraní ani nepřipíše opravu jinému měřiči. Hodnoty odstraněné před dokončením se do běžných zkoušek nezapočtou. U přímého zápisu navazujících fází prohybu je práce evidovaná již zápisem měření.
+
+**Opakování:** další započtení stejné zkoušky se odvozuje od dalšího uznaného dokončení Zakaleno → Zkontrolováno. Nový cyklus začíná návratem do Zakaleno po předchozím dokončení; opakované uložení stejného stavu začátek neposouvá. Počítají se jen hodnoty nově přidané nebo skutečně přepsané v tomto cyklu. Staré nezměněné hodnoty se nepoužijí znovu. U přepsané hodnoty se použije autor a datum prvního přepsání v novém cyklu z historie, protože původní měřič a datum samotného záznamu se při opravách nemění. Další opravy v témže cyklu už čas nepřidávají. Totéž rozlišení cyklů platí pro další provedení prohybu po koulení a po rovnání; jeho první provedení v daném cyklu může ležet až po dokončení kontroly.
+
+Samotné vyřešení neshody žádný další čas nepřičítá; měření navazujících prohybů se již počítá samostatně. Čistota, uložení, administrativa, čekání a jiné činnosti nemají časovou sazbu. Přeměření se stejnými hodnotami, uložené bez změny zápisu, nelze z historie rozpoznat a nezapočítává se navíc. Samostatná volba pro nové měření zatím není zavedena. Přehled žádná data ani historii nepřepisuje a nevyžaduje migraci.
 
 ### Rozsah starší historie
 
