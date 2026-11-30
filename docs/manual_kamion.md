@@ -84,7 +84,7 @@ se tiskne ve sloupci `HPM-Nr.`.
 
 V seznamu **Kamiony** vyberte jeden příjmový kamion a na konci skupiny **Tisk dokladů** spusťte **Vytisknout seznam beden ke kontrole hmotnosti**. Akce je dostupná bez filtru typu kamionu i ve všech příjmových filtrech. Expedované bedny se vynechají. Pokud v kamionu nezbývá žádná bedna k vážení, zobrazí se hlášení.
 
-PDF se otevře ve formátu A4 na výšku. Pro každou bednu tiskne Vorgang+, číslo bedny zákazníka, interní číslo bedny, rozměr, artikl a součet netto a táry v kg. Chybí-li jeden údaj pro výpočet brutto hmotnosti, vytiskne se pomlčka. Do prázdného sloupce **Skutečná brutto hmotnost (kg)** můžete ručně vepsat odlišnou naměřenou hodnotu. V hlavičce jsou údaje o kamionu a v patičce datum, čas a jméno uživatele, který PDF vytvořil.
+PDF ve formátu A4 na výšku se otevře v novém panelu. Pro každou bednu tiskne Vorgang+, číslo bedny zákazníka, interní číslo bedny, rozměr, artikl a součet netto a táry v kg. Chybí-li jeden údaj pro výpočet brutto hmotnosti, vytiskne se pomlčka. Do prázdného sloupce **Skutečná brutto hmotnost (kg)** můžete ručně vepsat odlišnou naměřenou hodnotu. V hlavičce jsou údaje o kamionu a v patičce datum, čas a jméno uživatele, který PDF vytvořil.
 
 ### Certifikát 3.1 výdeje SPX z měření beden
 
