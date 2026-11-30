@@ -939,21 +939,39 @@ class KamionAdminTests(AdminBase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response['Location'], reverse('admin:orders_kamion_zadani_mereni', args=[kamion_vydej.pk]))
 
-    def test_get_actions_toggle_measurement_action_by_permission(self):
+    def test_get_actions_hides_manual_measurement_action_even_with_permission(self):
         User = get_user_model()
         user = User.objects.create_user('actions_user', 'actions@example.com', 'pass', is_staff=True)
         user.user_permissions.add(Permission.objects.get(codename='change_kamion'))
-
-        request = self.factory.get('/')
-        request.user = user
-        actions_without = self.admin.get_actions(request)
-        self.assertNotIn('zadat_mereni_action', actions_without)
-
         user.user_permissions.add(Permission.objects.get(codename='change_mereni_zakazky'))
-        request = self.factory.get('/')
-        request.user = User.objects.get(pk=user.pk)
-        actions_with = self.admin.get_actions(request)
-        self.assertIn('zadat_mereni_action', actions_with)
+
+        for actor in (user, self.user):
+            for filters in ({}, {'prijem_vydej': PrijemVydejChoice.VYDEJ}):
+                with self.subTest(superuser=actor.is_superuser, filters=filters):
+                    request = self.get_request(data=filters)
+                    request.user = actor
+                    actions = self.admin.get_actions(request)
+                    self.assertNotIn('zadat_mereni_action', actions)
+                    self.assertIn('tisk_protokolu_kamionu_vydej_action', actions)
+
+    def test_outbound_truck_detail_shows_order_columns_without_manual_measurements(self):
+        kamion_vydej, zakazka = self._create_vydej_kamion_with_order()
+        zakazka.tvrdost_povrchu = 'RUČNÍ HODNOTA 350 HV'
+        zakazka.save(update_fields=['tvrdost_povrchu'])
+        self.client.force_login(self.user)
+
+        response = self.client.get(kamion_vydej.get_admin_url())
+
+        self.assertEqual(response.status_code, 200)
+        inline = next(
+            item for item in response.context['inline_admin_formsets']
+            if item.opts.fk_name == 'kamion_vydej'
+        )
+        column_names = {column['name'] for column in inline.fields()}
+        self.assertEqual(column_names, set(inline.readonly_fields))
+        self.assertTrue({'predpis', 'typ_hlavy', 'celozavit', 'prubeh', 'priorita', 'odberatel'} <= column_names)
+        self.assertTrue({'tvrdost_povrchu', 'tvrdost_jadra', 'ohyb', 'krut', 'hazeni'}.isdisjoint(column_names))
+        self.assertNotContains(response, 'RUČNÍ HODNOTA 350 HV')
 
     def test_get_actions_prijem_neprijaty_keeps_print_card_actions(self):
         request = self.get_request('get', '/', {'prijem_vydej': PrijemVydejChoice.PRIJEM_NEPRIJATY})

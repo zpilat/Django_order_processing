@@ -34,7 +34,7 @@ V databázi je následujících **9 skupin**. Tabulka shrnuje jejich skutečná 
 
 | Skupina v databázi | Obrazovky a úkoly podle přidělených práv | Přidělená oprávnění a hranice |
 | --- | --- | --- |
-| Kontrola | Provozní kontrola beden, měření, rozhodnutí o uvolnění, dokončení kontroly; kontrolorské stavy šarží s položkami mimo DB; souhrnná měření zakázek pro výdej | **9 práv**. view pro bedny, kamiony, zakázky, šarže, kroky a deník; `mark_bedna_zkontrolovano`, `change_stav_sarze_kontrolor`, `change_mereni_zakazky`. Nemá obecné change_bedna ani view_zaznamneshody. |
+| Kontrola | Provozní kontrola beden, měření, rozhodnutí o uvolnění, dokončení kontroly a kontrolorské stavy šarží s položkami mimo DB | **9 práv**. view pro bedny, kamiony, zakázky, šarže, kroky a deník; `mark_bedna_zkontrolovano`, `change_stav_sarze_kontrolor`, `change_mereni_zakazky`. Nemá obecné change_bedna ani view_zaznamneshody. |
 | Manager | Široká správa provozních agend, číselníků, účtů a skupin, také opravy a mazání v rozsahu přidělených práv; čtení historie beden a Evidence neshod | **97 práv**, včetně všech čtyř standardních práv pro vyjmenované provozní modely a auth modely user, group a permission. Má plný i omezený přesun šarží, kontrolorská a operátorská stavová práva, výjimky pro nepřijaté, pozastavené a expedované bedny, `mark_bedna_atypicky_prubeh` a `view_historicalbedna` i `view_zaznamneshody`. Není to automaticky superuser ani skupina se všemi budoucími právy. |
 | Mistr | Provozní obrazovky i administrace v rozsahu přidělených práv: rychlé založení šarže, patra, úpravy kroků a hlavičky, průvodka, plné přesuny, navezení a Zakaleno přes sken; operátorské stavy šarží s položkami mimo DB | **16 práv**, přesně shodných se skupinou Operátor. Účet má `is_staff=True`, takže může využívat i administrační seznamy, formuláře a akce podle těchto práv. Má `can_move_sarze`, `mark_bedna_navezeno`, `scan_mark_bedna_zakaleno` a mazání posledního patra. Nemá mark_bedna_zkontrolovano ani change_bedna. |
 | Náhled | Čtení beden, zakázek, kamionů, šarží, kroků, deníku, rozpracovanosti, zařízení a vybraných číselníků | **15 práv**, všechna view. Má `view_zarizeni`, nemá práva přidávání, změny ani mazání, `view_predpis` ani `view_zaznamneshody`. Počet zahrnuje také zbylé `view_sarzebedna` pro odstraněný model. Některé provozní stránky mají vlastní podmínky přístupu, viz kapitola 1. |
@@ -163,6 +163,8 @@ Dump obsahuje **194 oprávnění** (177 standardních a 17 vlastních) a **214 p
 | `orders.zakazka` | Ano | — | — | — |
 
 **Vlastní oprávnění:** `orders.change_mereni_zakazky`, `orders.change_stav_sarze_kontrolor`, `orders.mark_bedna_zkontrolovano`.
+
+Oprávnění `orders.change_mereni_zakazky` umožňuje otevřít dosavadní ruční formulář měření výdejového kamionu přes přímý odkaz. Akce pro tento formulář je dočasně skrytá všem rolím. Viz [manuál kamionů](manual_kamion.md#9-zadání-měření-výdej).
 
 ### Manager (97 práv)
 

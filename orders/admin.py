@@ -1309,9 +1309,11 @@ class ZakazkaKamionVydejInline(admin.TabularInline):
     verbose_name = "Zakázka - výdej"
     verbose_name_plural = "Zakázky - výdej"
     extra = 0
-    fields = ('artikl', 'kamion_prijem', 'prumer', 'delka', 'popis', 'celkovy_pocet_beden',
-              'tvrdost_povrchu', 'tvrdost_jadra', 'ohyb', 'krut', 'hazeni',)
-    readonly_fields = ('artikl', 'kamion_prijem', 'prumer', 'delka', 'popis', 'celkovy_pocet_beden',)
+    fields = (
+        'artikl', 'kamion_prijem', 'prumer', 'delka', 'predpis', 'typ_hlavy', 'celozavit',
+        'popis', 'prubeh', 'priorita', 'celkovy_pocet_beden', 'odberatel',
+    )
+    readonly_fields = fields
     select_related = ('kamion_prijem', 'predpis',)
     show_change_link = True
     formfield_overrides = {
@@ -1353,7 +1355,6 @@ class KamionAdmin(HistoryViewOnlyAdmin):
         tisk_proforma_faktury_kamionu_action,
         export_omega_action,
         tisk_protokolu_kamionu_vydej_action,        
-        'zadat_mereni_action',
         prijmout_kamion_action,
         tisk_prehledu_zakazek_kamionu_action,
         tisk_karty_kontroly_prohybu_kamionu_action,
@@ -1383,7 +1384,7 @@ class KamionAdmin(HistoryViewOnlyAdmin):
         )
 
     def zadat_mereni_action(self, request, queryset):
-        """Přesměruje na formulář pro zadání měření po kontrole oprávnění."""
+        """Přesměruje na ruční formulář. Akce je dočasně odpojená z nabídky."""
         if not request.user.has_perm('orders.change_mereni_zakazky'):
             self.message_user(request, _("Nemáte oprávnění upravovat měření zakázky."), messages.ERROR)
             return
@@ -1789,7 +1790,6 @@ class KamionAdmin(HistoryViewOnlyAdmin):
                 'tisk_proforma_faktury_kamionu_action',
                 'tisk_prehledu_zakazek_kamionu_action',
                 'tisk_karty_kontroly_prohybu_kamionu_action',
-                'zadat_mereni_action',
                 'import_chemickych_mereni_action',
                 'tisk_protokolu_kamionu_vydej_action',                
                 'prijmout_kamion_action'
@@ -1799,7 +1799,6 @@ class KamionAdmin(HistoryViewOnlyAdmin):
                 'import_kamionu_action',
                 'tisk_dodaciho_listu_kamionu_action',
                 'tisk_proforma_faktury_kamionu_action',
-                'zadat_mereni_action',
                 'tisk_prehledu_zakazek_kamionu_action',
                 'tisk_protokolu_kamionu_vydej_action',                
             ]
@@ -1808,7 +1807,6 @@ class KamionAdmin(HistoryViewOnlyAdmin):
                 'import_kamionu_action',                
                 'tisk_dodaciho_listu_kamionu_action',
                 'tisk_proforma_faktury_kamionu_action',
-                'zadat_mereni_action',
                 'tisk_protokolu_kamionu_vydej_action',                
                 'prijmout_kamion_action',
                 'delete_selected'
@@ -1821,7 +1819,6 @@ class KamionAdmin(HistoryViewOnlyAdmin):
                 'tisk_karet_kontroly_kvality_kamionu_action',
                 'tisk_dodaciho_listu_kamionu_action',
                 'tisk_proforma_faktury_kamionu_action',
-                'zadat_mereni_action',
                 'tisk_protokolu_kamionu_vydej_action',                
                 'prijmout_kamion_action',
                 'delete_selected'

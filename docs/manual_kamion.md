@@ -38,8 +38,7 @@ Podle toho se mění dostupné akce.
 ## 4. Co je důležité na detailu kamionu
 
 - U příjmu se pracuje s inline zakázkami příjmu.
-- U výdeje se pracuje s inline zakázkami výdeje.
-- Pro výdej je dostupné zadání měření zakázek.
+- Přehled výdejových zakázek zobrazuje mimo jiné předpis, typ hlavy, celozávit (VG), průběh (Vorgang+), prioritu a odběratele. Sloupce jsou jen ke čtení.
 - V detailu je možné zobrazit strukturu kamionu (zakázky + bedny).
 
 ## 5. Filtry v KamionAdmin
@@ -64,7 +63,6 @@ Typické akce:
 - `Vytisknout dodací list vybraného kamionu výdej`.
 - `Vytisknout certifikát 3.1 kamionu výdej – SPX`.
 - `Vytisknout proforma fakturu vybraného kamionu výdej`.
-- `Zadat / upravit měření vybraného kamionu výdej`.
 - `Importovat chemická měření beden` pro kamion příjem s bednami.
 - `Vytisknout vyplněné KKK z vybraného kamionu výdej` – pro všechny zákazníky, s pomocnými popisy podle zkratky státu zákazníka (D/A německy, I italsky, CZ pouze česky).
 
@@ -94,7 +92,7 @@ Každý řádek odpovídá konkrétní výdejové zakázce. Při částečné ex
 
 Při příslušné neshodě se tisk celého certifikátu zablokuje a upozornění uvede zakázku, číslo bedny a důvod. Stejně se tisk zablokuje, pokud u některé z prvních až tří beden chybí některá tvrdost nebo oba použitelné prohyby. Menší skutečný počet beden je v pořádku; chybějící měření u existující bedny je nutné doplnit. Prázdný kamion nebo výdejová zakázka bez beden certifikát nevytvoří. Stejné podmínky se znovu ověří i při přímém otevření PDF.
 
-Dosavadní akce **Zadat / upravit měření vybraného kamionu výdej** a ruční pole měření zakázky zůstávají dostupné, ale tento certifikát SPX je již nepoužívá ani nepřepisuje. Každé nové otevření PDF čerpá aktuální měření beden; nejde o archiv neměnného vystaveného dokumentu.
+PDF se při každém otevření znovu sestaví z aktuálně uložených měření beden.
 
 ### Export podkladů pro OMEGU — SPX a EUR
 
@@ -202,16 +200,9 @@ Adresáře určuje `CHEMISTRY_INCOMING_DIR` a `CHEMISTRY_ARCHIVE_DIR` v nastaven
 
 ## 9. Zadání měření (výdej)
 
-Akce `Zadat / upravit měření` je dostupná jen pro kamion výdej a vyžaduje oprávnění pro změnu měření zakázek.
+Jednotlivá měření a rozhodnutí o uvolnění zapisujte v [kontrole beden](manual_kontrola_beden.md). Z těchto uložených kontrol se tisknou vyplněné KKK a certifikát 3.1 pro SPX.
 
-Workflow:
-
-1. Vyberte právě jeden kamion výdej.
-2. Spusťte akci zadání měření.
-3. Vyplňte hodnoty ve formuláři.
-4. Uložte.
-
-Jde o souhrnné hodnoty zakázek pro výdejové doklady. Jednotlivá měření a rozhodnutí o uvolnění bedny zapisujte podle [manuálu kontroly beden](manual_kontrola_beden.md); oba formuláře mají jiný účel.
+Souhrnné ruční hodnoty jsou v detailu výdeje skryté a akce **Zadat / upravit měření** je dočasně odebraná z nabídky. Dosavadní formulář výdejového kamionu zůstává dostupný přes přímý odkaz pro uživatele s oprávněním `orders.change_mereni_zakazky`. Uložené hodnoty zůstávají v databázi.
 
 Vyplněné KKK pro EUR tiskněte až po uložení kontrol všech příslušných beden. Samostatné akce pro prázdné KKK zůstávají dostupné podle kontextu.
 
