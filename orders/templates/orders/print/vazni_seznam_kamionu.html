@@ -1,0 +1,83 @@
+{% load l10n %}
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <title>Seznam beden ke kontrole hmotnosti</title>
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 12mm 10mm 16mm;
+
+            @bottom-left {
+                content: element(print-footer);
+                width: 165mm;
+                font-size: 9pt;
+            }
+
+            @bottom-right {
+                content: counter(page) " / " counter(pages);
+                width: 25mm;
+                font-size: 9pt;
+            }
+        }
+
+        body { margin: 0; font: 9pt/1.25 "Liberation Sans", Arial, sans-serif; color: #222; }
+        header { margin-bottom: 5mm; break-after: avoid; overflow-wrap: anywhere; }
+        header p { margin: 1mm 0 0; }
+        h1 { margin: 1.5mm 0 2mm; font-size: 17pt; }
+        footer { position: running(print-footer); overflow-wrap: anywhere; }
+        table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+        th, td { border: 1px solid #666; padding: 1mm 1.5mm; text-align: center; vertical-align: middle; }
+        th { background: #eee; }
+        tr { break-inside: avoid; }
+        td { height: 7mm; overflow-wrap: anywhere; }
+    </style>
+</head>
+<body>
+    <footer>Vytištěno {{ generated_at|date:"d.m.Y H:i" }} · Vytiskl: {{ printed_by }}</footer>
+
+    <header>
+        <strong>HPM HEAT SK</strong>
+        <h1>Seznam beden ke kontrole hmotnosti</h1>
+        <p><strong>Kamion příjem:</strong> {{ kamion }} · <strong>Datum příjmu:</strong> {{ kamion.datum|date:"d.m.Y" }}</p>
+        <p><strong>Zákazník:</strong> {{ kamion.zakaznik.nazev }} · <strong>Číslo DL:</strong> {{ kamion.cislo_dl|default:"–" }}</p>
+    </header>
+
+    <table>
+        <colgroup>
+            <col style="width: 13%">
+            <col style="width: 16%">
+            <col style="width: 12%">
+            <col style="width: 17%">
+            <col style="width: 14%">
+            <col style="width: 11%">
+            <col style="width: 17%">
+        </colgroup>
+        <thead>
+            <tr>
+                <th scope="col">Vorgang+</th>
+                <th scope="col">Číslo bedny zákazníka</th>
+                <th scope="col">Číslo bedny</th>
+                <th scope="col">Rozměr</th>
+                <th scope="col">Artikl</th>
+                <th scope="col">Brutto (kg)</th>
+                <th scope="col">Skutečná brutto hmotnost (kg)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for bedna in bedny %}
+                <tr>
+                    <td>{{ bedna.zakazka.prubeh|default_if_none:"" }}</td>
+                    <td>{{ bedna.behalter_nr|default_if_none:"" }}</td>
+                    <td>{{ bedna.cislo_bedny|unlocalize }}</td>
+                    <td>Ø {{ bedna.zakazka.prumer|floatformat:"-1" }} x {{ bedna.zakazka.delka|floatformat:"-1" }}</td>
+                    <td>{{ bedna.zakazka.artikl }}</td>
+                    <td>{{ bedna.vazni_hmotnost_brutto|floatformat:"1"|default:"–" }}</td>
+                    <td></td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

@@ -130,6 +130,8 @@ Printing actions depend on selected objects, filters and permissions. Blank KKK 
 
 The **Vytisknout certifikát 3.1 kamionu výdej – SPX** action uses current crate measurements from each outbound order portion. Surface hardness, core hardness and deflection use the first values from the first up to three crates, printed vertically. Bending and torsion show OK based on current nonconformities across all crates in that portion. QS release with deviation also gives OK. Relevant nonconformities or missing required measurements block printing. The manual entry action is hidden and previously entered values are retained. See the [truck manual](docs/manual_kamion.md#certifikát-31-výdeje-spx-z-měření-beden).
 
+The inbound truck crate weight checklist shows the calculated gross weight and leaves space to record the measured value. It skips crates that have already shipped. See the [truck manual](docs/manual_kamion.md#seznam-beden-ke-kontrole-hmotnosti).
+
 The customer setting **Kontrola kvality → Vyplněné KKK po zakázkách** changes outbound truck printing to a ZIP containing one PDF per order record. PDF filenames use **Artikl / Zakázka**, for example `45001234.pdf`; duplicate names include the order ID. The default remains a single combined PDF. Crate and order overview actions still produce a combined PDF. See the [truck manual](docs/manual_kamion.md#6-hromadné-akce-v-kamionadmin).
 
 Filled KKK cards use a green release background for both unconditional release and QS release with deviation, and red for nonconformity. Internal QS release highlighting remains orange.

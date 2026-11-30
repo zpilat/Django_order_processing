@@ -1028,6 +1028,72 @@ class KamionAdminTests(AdminBase):
                 request = self.get_request('get', '/', {'prijem_vydej': filter_value})
                 self.assertNotIn(action_name, self.admin.get_actions(request))
 
+    def test_weighing_list_action_visibility_by_truck_filter(self):
+        action_name = 'tisk_vazniho_seznamu_kamionu_action'
+        for filter_value in (None, *PrijemVydejChoice.values):
+            with self.subTest(filter_value=filter_value):
+                data = {'prijem_vydej': filter_value} if filter_value else {}
+                available = self.admin.get_actions(self.get_request(data=data))
+                self.assertEqual(action_name in available, filter_value != PrijemVydejChoice.VYDEJ)
+
+        print_actions = dict(self.admin.get_action_choices(self.get_request()))['Tisk dokladů']
+        self.assertEqual(print_actions[-1], (action_name, 'Vytisknout seznam beden ke kontrole hmotnosti'))
+
+    def test_weighing_list_prints_inbound_crates_that_have_not_shipped(self):
+        _, zakazka = self._create_vydej_kamion_with_order()
+        zakazka.prubeh = 'VORG-1'
+        zakazka.delka = Decimal('50.5')
+        zakazka.save(update_fields=['prubeh', 'delka'])
+        bedna = Bedna.objects.create(
+            zakazka=zakazka, behalter_nr='00012', hmotnost=Decimal('100.1'), tara=Decimal('20.2'),
+        )
+        Bedna.objects.create(zakazka=zakazka, behalter_nr='BEZ-TARY', hmotnost=10)
+        Bedna.objects.create(
+            zakazka=zakazka, behalter_nr='EXPEDOVANA', hmotnost=10, tara=5, mnozstvi=1,
+            stav_bedny=StavBednyChoice.EXPEDOVANO, rovnat=RovnaniChoice.ROVNA, tryskat=TryskaniChoice.CISTA,
+        )
+        self.client.force_login(self.user)
+
+        with patch('orders.actions.HTML') as pdf:
+            pdf.return_value.write_pdf.return_value = b'%PDF-test'
+            response = self.client.post(reverse('admin:orders_kamion_changelist'), {
+                'action': 'tisk_vazniho_seznamu_kamionu_action',
+                '_selected_action': [self.kamion.pk],
+            })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertEqual(
+            response['Content-Disposition'], f'inline; filename="kontrola_hmotnosti_beden_kamion_{self.kamion.pk}.pdf"',
+        )
+        html = pdf.call_args.kwargs['string']
+        self.assertIn('<h1>Seznam beden ke kontrole hmotnosti</h1>', html)
+        self.assertIn('<td>VORG-1</td>', html)
+        self.assertIn('<td>00012</td>', html)
+        self.assertIn(f'<td>{bedna.cislo_bedny}</td>', html)
+        self.assertIn('<td>Ø 10 x 50,5</td>', html)
+        self.assertIn('<td>ART1</td>', html)
+        self.assertRegex(html, r'<td>120,3</td>\s*<td></td>')
+        self.assertIn('<td>–</td>', html)
+        self.assertNotIn('EXPEDOVANA', html)
+        self.assertIn('Vytiskl: admin', html)
+
+    def test_weighing_list_rejects_invalid_truck_selection(self):
+        kamion_vydej, _ = self._create_vydej_kamion_with_order()
+        cases = [
+            ([self.kamion.pk, kamion_vydej.pk], 'Vyberte právě jeden kamion.'),
+            ([kamion_vydej.pk], 'Pro tisk seznamu vyberte kamion příjem.'),
+            ([self.kamion.pk], 'Ve vybraném kamionu nejsou žádné bedny k vážení.'),
+        ]
+        for ids, message in cases:
+            with self.subTest(ids=ids):
+                request = self.get_request('post')
+                result = actions.tisk_vazniho_seznamu_kamionu_action(
+                    self.admin, request, Kamion.objects.filter(pk__in=ids),
+                )
+                self.assertIsNone(result)
+                self.assertEqual([item.message for item in request._messages], [message])
+
     def test_zadani_mereni_view_requires_permission(self):
         kamion_vydej, _ = self._create_vydej_kamion_with_order()
         User = get_user_model()

@@ -14,7 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.conf import settings
 from django.contrib.staticfiles import finders
-from django.db.models import Q, Max
+from django.db.models import F, Q, Max
 
 import csv
 import datetime
@@ -3552,6 +3552,40 @@ def tisk_karet_kontroly_kvality_kamionu_action(modeladmin, request, queryset):
         logger.error(f"Kamion {queryset.first()} nemá přiřazeného zákazníka nebo zákazník nemá zkratku.")
         modeladmin.message_user(request, "Kamion nemá přiřazeného zákazníka nebo zákazník nemá zkratku.", level=messages.ERROR)
         return None
+
+@admin.action(description="Vytisknout seznam beden ke kontrole hmotnosti", permissions=('view',))
+def tisk_vazniho_seznamu_kamionu_action(modeladmin, request, queryset):
+    kamiony = list(queryset.select_related('zakaznik')[:2])
+    if len(kamiony) != 1:
+        modeladmin.message_user(request, "Vyberte právě jeden kamion.", level=messages.ERROR)
+        return None
+
+    kamion = kamiony[0]
+    if kamion.prijem_vydej != KamionChoice.PRIJEM:
+        modeladmin.message_user(request, "Pro tisk seznamu vyberte kamion příjem.", level=messages.ERROR)
+        return None
+
+    bedny = list(
+        Bedna.objects.filter(zakazka__kamion_prijem=kamion)
+        .exclude(stav_bedny=StavBednyChoice.EXPEDOVANO)
+        .select_related('zakazka')
+        .annotate(vazni_hmotnost_brutto=F('hmotnost') + F('tara'))
+        .order_by('cislo_bedny')
+    )
+    if not bedny:
+        modeladmin.message_user(request, "Ve vybraném kamionu nejsou žádné bedny k vážení.", level=messages.ERROR)
+        return None
+
+    html = render_to_string('orders/print/vazni_seznam_kamionu.html', {
+        'kamion': kamion,
+        'bedny': bedny,
+        'generated_at': timezone.now(),
+        'printed_by': _resolve_user_name(request.user),
+    })
+    response = HttpResponse(HTML(string=html).write_pdf(), content_type='application/pdf')
+    response['Content-Disposition'] = f'inline; filename="kontrola_hmotnosti_beden_kamion_{kamion.pk}.pdf"'
+    return response
+
 
 @admin.action(description="Tisk přehledu zakázek z vybraného kamionu příjem")
 def tisk_prehledu_zakazek_kamionu_action(modeladmin, request, queryset):

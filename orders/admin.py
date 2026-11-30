@@ -49,6 +49,7 @@ from .actions import (
     tisk_vyplnenych_karet_kontroly_kvality_action, tisk_vyplnenych_karet_kontroly_kvality_zakazek_action,
     tisk_vyplnenych_karet_kontroly_kvality_kamionu_vydej_action,
     tisk_karet_bedny_a_kontroly_action, tisk_protokolu_kamionu_vydej_action, tisk_proforma_faktury_kamionu_action,
+    tisk_vazniho_seznamu_kamionu_action,
     export_omega_action,
     oznacit_k_navezeni_action, vratit_bedny_ze_stavu_k_navezeni_do_stavu_prijato_action, oznacit_navezeno_action,
     oznacit_prijato_navezeno_action, vratit_bedny_z_rozpracovanosti_do_stavu_prijato_action, vratit_bedny_ze_stavu_navezeno_do_stavu_prijato_action,
@@ -1355,6 +1356,7 @@ class KamionAdmin(HistoryViewOnlyAdmin):
         tisk_proforma_faktury_kamionu_action,
         export_omega_action,
         tisk_protokolu_kamionu_vydej_action,        
+        tisk_vazniho_seznamu_kamionu_action,
         prijmout_kamion_action,
         tisk_prehledu_zakazek_kamionu_action,
         tisk_karty_kontroly_prohybu_kamionu_action,
@@ -1825,6 +1827,7 @@ class KamionAdmin(HistoryViewOnlyAdmin):
             ]
         elif (request.GET.get('prijem_vydej') == PrijemVydejChoice.VYDEJ):
             actions_to_remove = [
+                'tisk_vazniho_seznamu_kamionu_action',
                 'import_kamionu_action',
                 'tisk_karet_beden_kamionu_action',
                 'tisk_karet_bedny_a_kontroly_kamionu_action',
@@ -1891,6 +1894,7 @@ class KamionAdmin(HistoryViewOnlyAdmin):
             'tisk_proforma_faktury_kamionu_action': 'Tisk dokladů',
             'export_omega_action': 'Tisk dokladů',
             'tisk_protokolu_kamionu_vydej_action': 'Tisk dokladů',
+            'tisk_vazniho_seznamu_kamionu_action': 'Tisk dokladů',
             'tisk_prehledu_zakazek_kamionu_action': 'Měření',
             'tisk_karty_kontroly_prohybu_kamionu_action': 'Měření',  
             'zadat_mereni_action': 'Měření',          

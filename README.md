@@ -133,6 +133,8 @@ Tiskové akce jsou dostupné v seznamech beden, zakázek a kamionů podle kontex
 
 Akce **Vytisknout certifikát 3.1 kamionu výdej – SPX** čerpá aktuální měření beden výdejové části zakázky. Tiskne pod sebou první hodnoty obou tvrdostí a prohybu z prvních až tří beden. Ohyb a krut uvádí jako OK podle aktuálních neshod všech beden. Příslušná neshoda nebo chybějící požadované měření tisk blokuje. Akce pro ruční zadání je skrytá a dosavadní ruční hodnoty zůstávají uložené. Viz [manuál kamionů](docs/manual_kamion.md#certifikát-31-výdeje-spx-z-měření-beden).
 
+Pro příjmový kamion lze vytisknout seznam beden s vypočtenou brutto hmotností a místem pro zápis skutečné hodnoty. Expedované bedny se vynechají. Viz [seznam beden ke kontrole hmotnosti](docs/manual_kamion.md#seznam-beden-ke-kontrole-hmotnosti).
+
 Volba zákazníka **Kontrola kvality → Vyplněné KKK po zakázkách** umožňuje z kamionu výdej stáhnout ZIP se samostatným PDF pro každý záznam zakázky. Název vychází z pole **Artikl / Zakázka**, například `45001234.pdf`; shody se rozliší ID zakázky. Ve výchozím stavu se tiskne společné PDF. Podrobnosti v [manuálu kamionů](docs/manual_kamion.md#6-hromadné-akce-v-kamionadmin).
 
 Na vyplněné KKK mají Uvolněno i Uvolněno QS s odchylkou zelené pozadí, Neshoda červené. Interní označení QS s odchylkou zůstává oranžové.
