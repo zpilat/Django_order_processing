@@ -71,7 +71,7 @@
                     <td>{{ bedna.zakazka.prubeh|default_if_none:"" }}</td>
                     <td>{{ bedna.behalter_nr|default_if_none:"" }}</td>
                     <td>{{ bedna.cislo_bedny|unlocalize }}</td>
-                    <td>Ø {{ bedna.zakazka.prumer|floatformat:"-1" }} x {{ bedna.zakazka.delka|floatformat:"-1" }}</td>
+                    <td>ø{{ bedna.zakazka.prumer|floatformat:"-1" }} x {{ bedna.zakazka.delka|floatformat:"-1" }}</td>
                     <td>{{ bedna.zakazka.artikl }}</td>
                     <td>{{ bedna.vazni_hmotnost_brutto|floatformat:"1"|default:"–" }}</td>
                     <td></td>
