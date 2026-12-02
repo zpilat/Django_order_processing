@@ -61,6 +61,7 @@ from .services.chemistry_import_service import (
 from .services.vanta_probe_service import probe_vanta_exports
 from .services.history_service import history_transitions_to_qs, update_queryset_with_history
 from .services.atypicky_prubeh_service import prevest_na_atypicky_prubeh
+from .services.pozice_beden_service import get_bedny_podle_pozice
 from django.urls import reverse
 from .forms import VyberKamionVydejForm, OdberatelForm, KNavezeniForm, NavezenoForm, SarzeKrokActionInitForm
 from .choices import (
@@ -1118,13 +1119,13 @@ def _render_oznacit_k_navezeni(modeladmin, request, queryset, formset):
     Interní funkce vykreslení mezikroku akce (formset s volbou pozic).
     """
     action = request.POST.get("action") or request.GET.get("action") or "oznacit_k_navezeni_action"
-    pozice = Pozice.objects.all().order_by('kod')
+    kody_pozic = Pozice.objects.order_by('kod').values_list('kod', flat=True)
     context = {
         **modeladmin.admin_site.each_context(request),
         "title": "Zvol pozice pro vybrané bedny",
         "queryset": queryset,
         "formset": formset,
-        "vsechny_pozice": pozice,
+        "bedny_podle_pozice": get_bedny_podle_pozice(kody_pozic, zahrnout_k_navezeni=True),
         "opts": modeladmin.model._meta,
         "action_name": action,
         "action_checkbox_name": admin.helpers.ACTION_CHECKBOX_NAME,

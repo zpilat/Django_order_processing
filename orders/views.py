@@ -75,6 +75,7 @@ from .services.stav_bedny_service import (
     vyhodnotit_stavy_pri_zkontrolovani,
 )
 from .services.dashboard_bedny_service import build_bedny_visual_summary
+from .services.pozice_beden_service import get_bedny_podle_pozice
 from .services.mereni_bedny_service import (
     pozadavek_zkousky, rozsah_mereni_zakaznika, mereni_snapshot, kontrola_snapshot, ulozit_mereni_zkousky,
     omezeni_uvolneni_prohybem,
@@ -4594,21 +4595,9 @@ def dashboard_bedny_k_navezeni_view(request):
         # I při neplatném POSTu přesměruj zpět (PRG), ať se neodesílá formulář znovu po refreshi
         return redirect('dashboard_bedny_k_navezeni')
     
-    navezene_bedny_podle_pozice = {kod: [] for kod in 'ABCDEFGHIJ'}
-    navezene_bedny = (
-        Bedna.objects.filter(
-            stav_bedny=StavBednyChoice.NAVEZENO,
-            pozice__kod__in=navezene_bedny_podle_pozice,
-        )
-        .order_by('pozice__kod', 'cislo_bedny')
-        .values_list('pozice__kod', 'cislo_bedny')
-    )
-    for kod, cislo_bedny in navezene_bedny:
-        navezene_bedny_podle_pozice[kod].append(cislo_bedny)
-
     context = {
         'groups': _get_bedny_k_navezeni_groups(),
-        'navezene_bedny_podle_pozice': navezene_bedny_podle_pozice,
+        'bedny_podle_pozice': get_bedny_podle_pozice(),
         'db_table': 'bedny_k_navezeni',
         'current_time': timezone.now(),
         'pozice_kody': pozice_kody,

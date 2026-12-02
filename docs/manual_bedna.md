@@ -150,6 +150,11 @@ Ve stavech **K expedici a Expedováno** jsou kontrola i naměřené hodnoty pouz
 
 Pro stavy `K_NAVEZENI` a `NAVEZENO` musí být vyplněna `pozice`.
 
+Při výběru pozic v akci **Změna stavu bedny na K_NAVEZENI** zobrazuje mřížka
+**Obsazenost pozic** všechny pozice nabízené ve formuláři. Pod písmenem pozice
+je celkový počet beden v obou stavech. Žluté obdélníky označují bedny
+**Navezeno**, světle modré s přerušovaným okrajem bedny **K navezení**.
+
 Při potvrzení akce **Změna stavu bedny na K_NAVEZENI** musí řádky formuláře
 přesně odpovídat původně vybraným bednám, bez vynechaných nebo opakovaných čísel.
 Po zamčení se znovu ověří celý výběr, stav **Přijato** a pozastavení. Pokud

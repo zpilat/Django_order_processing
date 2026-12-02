@@ -1,0 +1,35 @@
+{% load l10n %}
+
+<section class="pozice-beden{% if zobrazit_obsazenost %} pozice-beden-vlevo{% endif %}" aria-labelledby="pozice-beden-nadpis">
+  <h2 id="pozice-beden-nadpis" class="pozice-beden-nadpis">{% if zobrazit_obsazenost %}Obsazenost pozic{% else %}Navezené bedny podle pozic{% endif %}</h2>
+  {% if zobrazit_obsazenost %}
+    <div class="pozice-beden-legenda">
+      <span><span class="pozice-beden-vzorek" aria-hidden="true"></span>Navezeno</span>
+      <span><span class="pozice-beden-vzorek pozice-beden-k-navezeni" aria-hidden="true"></span>K navezení</span>
+    </div>
+  {% endif %}
+  <div class="pozice-beden-viewport" role="region" aria-labelledby="pozice-beden-nadpis" tabindex="0">
+    <div class="pozice-beden-mrizka">
+      {% for kod, bedny in bedny_podle_pozice.items %}
+        <div class="pozice-beden-sloupec">
+          <h3 class="pozice-beden-kod" aria-label="Pozice {{ kod }}">{{ kod }}</h3>
+          {% if zobrazit_obsazenost %}
+            <p class="pozice-beden-pocet">Počet: {{ bedny|length }}</p>
+          {% endif %}
+          {% if bedny %}
+            <ul class="pozice-beden-seznam" role="list">
+              {% for bedna in bedny %}
+                <li class="pozice-beden-bedna{% if bedna.k_navezeni %} pozice-beden-k-navezeni{% endif %}"{% if zobrazit_obsazenost %} title="{% if bedna.k_navezeni %}K navezení{% else %}Navezeno{% endif %}"{% endif %}>{{ bedna.cislo|unlocalize }}</li>
+              {% endfor %}
+            </ul>
+          {% elif not zobrazit_obsazenost %}
+            <p class="pozice-beden-prazdna">Prázdná</p>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    {% if not bedny_podle_pozice %}
+      <p>Nejsou založené žádné pozice.</p>
+    {% endif %}
+  </div>
+</section>

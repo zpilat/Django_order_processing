@@ -3063,10 +3063,14 @@ class BednyKNavezeniViewTests(ViewsTestBase):
 		for headers in ({}, {"HTTP_HX_REQUEST": "true"}):
 			with self.subTest(headers=headers):
 				response = self.client.get(url, **headers)
-				position_map = response.context["navezene_bedny_podle_pozice"]
+				position_map = {
+					code: [crate["cislo"] for crate in crates]
+					for code, crates in response.context["bedny_podle_pozice"].items()
+				}
 				self.assertEqual(list(position_map.items()), list(expected.items()))
 				self.assertContains(response, 'class="pozice-beden-bedna"', count=3)
 				self.assertContains(response, f'<li class="pozice-beden-bedna">{self.b_nav1.cislo_bedny}</li>')
+				self.assertNotContains(response, 'class="pozice-beden-legenda"')
 				self.assertContains(response, f'<td>{self.b_nav3.cislo_bedny}</td>')
 
 	def test_groups_include_empty_positions_without_bedny(self):

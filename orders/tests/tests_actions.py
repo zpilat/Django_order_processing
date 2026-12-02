@@ -2079,6 +2079,39 @@ class KNavezeniActionTests(ActionsBase):
         formset = resp.context_data['formset']
         self.assertEqual(len(formset.forms), qs.count())
 
+    def test_position_choice_shows_both_states_and_crate_count_in_map(self):
+        Pozice.objects.create(kod='Z', kapacita=5)
+        delivered, planned = [
+            Bedna.objects.create(
+                zakazka=self.zakazka,
+                hmotnost=Decimal(2),
+                tara=Decimal(1),
+                mnozstvi=1,
+                stav_bedny=state,
+                pozice=self.pozice_A,
+            )
+            for state in (StavBednyChoice.NAVEZENO, StavBednyChoice.K_NAVEZENI)
+        ]
+        self.client.force_login(self.user)
+
+        response = self.client.post(reverse('admin:orders_bedna_changelist'), {
+            'action': 'oznacit_k_navezeni_action',
+            '_selected_action': [self.bedna.pk],
+            'index': '0',
+        })
+
+        self.assertTemplateUsed(response, 'admin/bedna/oznacit_k_navezeni.html')
+        self.assertContains(response, 'Obsazenost pozic')
+        self.assertContains(response, 'class="pozice-beden-legenda"')
+        self.assertContains(response, f'<li class="pozice-beden-bedna" title="Navezeno">{delivered.cislo_bedny}</li>')
+        self.assertContains(
+            response,
+            f'<li class="pozice-beden-bedna pozice-beden-k-navezeni" title="K navezení">{planned.cislo_bedny}</li>',
+        )
+        self.assertContains(response, '<p class="pozice-beden-pocet">Počet: 2</p>', count=1, html=True)
+        self.assertContains(response, '<h3 class="pozice-beden-kod" aria-label="Pozice Z">Z</h3>', html=True)
+        self.assertNotContains(response, '>Využití</th>')
+
     def test_post_success_updates_bedny(self):
         admin_obj = self._minimal_admin()
         qs = Bedna.objects.all().order_by('id')
