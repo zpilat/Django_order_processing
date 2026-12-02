@@ -223,6 +223,10 @@ Soubor používá **UTF-8 s BOM, oddělovač středník a konce řádků CRLF**,
 
 **Historie výroby** (`/dashboard/vyroba/historie/`) používá stejná zařízení a pravidlo prvního použití bedny jako Přehled výroby. Zvolte rok; přes měsíc otevřete denní detail.
 
+Po otevření se nejdřív zobrazí roční a měsíční tabulka. Týdenní přehled se pak automaticky načte na pozadí. Zobrazíte ho rozkliknutím **Průměrný denní výkon po týdnech**.
+
+Spojnicový graf nad týdenní tabulkou porovnává průměrný denní výkon pecí TQF XL1 a TQF XL2 v kg/den. Zobrazuje jen týdny, které už začaly, a hodnoty používá přímo z tabulky. Po najetí na bod uvidíte hodnoty obou pecí za daný týden.
+
 Na mobilu hlavní přehled i měsíční detail využívají celou dostupnou šířku. Pokud se všechny sloupce nevejdou, posouvejte konkrétní tabulku vodorovně uvnitř její karty. Záhlaví a ovládací prvky se přizpůsobují šířce obrazovky.
 
 | Ukazatel | Výpočet a výklad |
@@ -240,6 +244,8 @@ Hmotnost a cena se pro výrobní historii znovu načítají z dnešní bedny a c
 ### Jak vzniká prostoj
 
 Prodleva je mezera mezi začátkem daného kroku a koncem předchozího kroku na stejném zařízení typu Víceúčelovka. Prostoji se přičítá **max(prodleva − 10 minut, 0)**. Deset minut je technologická část odečítaná u každé vsázky.
+
+Pokud má více možných předchozích kroků stejný začátek i pořadí, použije se krok s nejnižším ID.
 
 Při chybějícím předchozím konci nebo nevyhodnotitelné prodlevě se prostoj nepřičte. Pokud datum konce předchozího kroku leží před dnem bezprostředně předcházejícím novému začátku, výpočet prodlevy vrátí nulu jako dlouhou odstávku. Překryv časů také nevytvoří kladný prostoj. Nulový údaj proto nemusí znamenat nepřetržitý chod bez odstávky. Prostoje se připisují ke dni začátku následujícího kroku.
 

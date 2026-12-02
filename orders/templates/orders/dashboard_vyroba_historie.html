@@ -1,10 +1,44 @@
 {% extends "orders/base.html" %}
 
+{% block extra_head %}
+  <style>
+    #vyroba-historie-tydny .weekly-loading,
+    #vyroba-historie-tydny .htmx-request .weekly-fallback {
+      display: none;
+    }
+    #vyroba-historie-tydny .htmx-request .weekly-loading {
+      display: block;
+    }
+  </style>
+{% endblock %}
+
 {% block content %}
   <div id="dashboard-content"
-      hx-get="{% url 'dashboard_vyroba_historie' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}"
+       hx-get="{% url 'dashboard_vyroba_historie' %}?rok={{ vyroba_historie.selected_year }}"
        hx-trigger="every 60m"
        hx-swap="innerHTML">
     {% include "orders/partials/dashboard_vyroba_historie_content.html" %}
+  </div>
+
+  <div class="row justify-content-center mx-0" style="font-family: 'Liberation Sans', Arial;">
+    <div class="col-12 col-xl-8 mb-3">
+      <details id="vyroba-historie-tydny" class="card shadow-sm"{% if show_weekly %} open{% endif %}>
+        <summary class="card-header fw-bold" style="background-color: #ffde17; color: #214290;">
+          Průměrný denní výkon po týdnech
+        </summary>
+        <div hx-get="{% url 'dashboard_vyroba_historie' %}?rok={{ vyroba_historie.selected_year }}&amp;tydny=1"
+             hx-trigger="{% if not show_weekly %}load delay:200ms, {% endif %}every 60m"
+             hx-swap="innerHTML">
+          {% if show_weekly %}
+            {% include "orders/partials/dashboard_vyroba_historie_tydny.html" %}
+          {% else %}
+            <div class="card-body p-2">
+              <p class="weekly-loading mb-0" role="status">Načítá se týdenní přehled…</p>
+              <a class="weekly-fallback" href="{% url 'dashboard_vyroba_historie' %}?rok={{ vyroba_historie.selected_year }}&amp;tydny=1#vyroba-historie-tydny">Načíst týdenní přehled</a>
+            </div>
+          {% endif %}
+        </div>
+      </details>
+    </div>
   </div>
 {% endblock %}

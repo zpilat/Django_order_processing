@@ -9,6 +9,7 @@ from django.views.generic.edit import CreateView, UpdateView, DeleteView
 from django.views.generic.detail import DetailView
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_http_methods
+from django.views.decorators.vary import vary_on_headers
 from django.urls import reverse, reverse_lazy
 from django.db.models import Q, Max, Sum, Count, F, Exists, OuterRef, Subquery, DecimalField, ExpressionWrapper, Value, Prefetch, Case, When, DateTimeField
 from django.db.models.functions import Coalesce, ExtractMonth
@@ -16,6 +17,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils.translation import gettext_lazy as _
 import django.utils.timezone as timezone
 from datetime import datetime, timedelta, time, date
+from itertools import chain, groupby
 import calendar
 import uuid
 from urllib.parse import urlencode
@@ -2477,7 +2479,76 @@ def _kg_per_rost_int(total_kg, step_count):
         return 0
 
 
-def _build_vyroba_historie_context(year_value=None, month_value=None, today_value=None):
+def _vyroba_prostoj_kroky(start_day, end_day, device_codes):
+    kroky = SarzeKrok.objects.select_related('zarizeni').only(
+        'zarizeni__kod_zarizeni', 'zarizeni__typ_zarizeni',
+        'datum', 'zacatek', 'poradi', 'datum_konce', 'konec',
+    )
+    period_kroky = kroky.filter(
+        datum__range=(start_day, end_day),
+        zarizeni__kod_zarizeni__in=device_codes,
+    ).order_by('zarizeni_id', 'datum', 'zacatek', 'poradi', 'pk')
+
+    for zarizeni_id, device_kroky in groupby(period_kroky.iterator(), key=lambda krok: krok.zarizeni_id):
+        # První krok období může navazovat na krok před jeho začátkem.
+        predchozi_krok = kroky.filter(zarizeni_id=zarizeni_id, datum__lt=start_day).order_by(
+            '-datum', '-zacatek', '-poradi', 'pk',
+        ).first()
+        # Kroky se stejným pořadím v čase nejsou navzájem svými předchůdci.
+        for _, soubezne_kroky in groupby(device_kroky, key=lambda krok: (krok.datum, krok.zacatek, krok.poradi)):
+            prvni_krok = next(soubezne_kroky)
+            for krok in chain((prvni_krok,), soubezne_kroky):
+                prodleva = (
+                    krok._prodleva_od(predchozi_krok)
+                    if krok.zarizeni.typ_zarizeni == TypZarizeniChoice.VICEUCELOVKA else '-'
+                )
+                yield krok, prodleva
+            predchozi_krok = prvni_krok
+
+
+def _build_vyroba_weekly_chart(weekly_rows):
+    """Připraví společné měřítko pro obě pece z hodnot týdenní tabulky."""
+    rows = [row for row in weekly_rows if row['elapsed_days']]
+    if not rows:
+        return None
+
+    maximum = max(max(row['avg']['xl1'], row['avg']['xl2']) for row in rows)
+    target_step = max(1, (maximum + 3) // 4)
+    magnitude = 10 ** (len(str(target_step)) - 1)
+    tick_step = next(factor * magnitude for factor in (1, 2, 5, 10) if factor * magnitude >= target_step)
+    last_index = len(rows) - 1
+    label_step = max(1, (last_index + 9) // 10)
+    baseline_y, tick_height = 232, 50
+    points = []
+    for index, row in enumerate(rows):
+        avg = row['avg']
+        x = 70 + (630 * index / last_index if last_index else 315)
+        points.append({
+            'x': f'{x:.2f}',
+            'xl1_y': f"{baseline_y - tick_height * avg['xl1'] / tick_step:.2f}",
+            'xl2_y': f"{baseline_y - tick_height * avg['xl2'] / tick_step:.2f}",
+            'label': row['label'],
+            'show_label': index == last_index or (index % label_step == 0 and index <= last_index - label_step),
+            'tooltip': (
+                f"Týden {row['label']} ({row['date_range']}) · "
+                f"XL1 {avg['xl1_display']} kg/den · XL2 {avg['xl2_display']} kg/den"
+            ),
+        })
+
+    return {
+        'points': points,
+        'xl1_line': ' '.join(f"{point['x']},{point['xl1_y']}" for point in points),
+        'xl2_line': ' '.join(f"{point['x']},{point['xl2_y']}" for point in points),
+        'ticks': [
+            {'y': baseline_y - index * tick_height, 'label': _format_kg(index * tick_step)}
+            for index in range(5)
+        ],
+    }
+
+
+def _build_vyroba_historie_context(
+    year_value=None, month_value=None, today_value=None, *, include_summary=True, include_weekly=False,
+):
     """
     Vytváří kontext pro historii výroby na základě zadaného roku, měsíce a dnešního data.
     """
@@ -2508,7 +2579,13 @@ def _build_vyroba_historie_context(year_value=None, month_value=None, today_valu
     if elapsed_end < year_start:
         elapsed_end = None
 
-    first_use_year_qs = _first_use_sarzekrokbedna_range_qs(year_start, year_end, device_codes)
+    query_start, query_end = year_start, elapsed_end or year_end
+    if selected_month is not None and not include_summary and not include_weekly:
+        query_start = date(selected_year, selected_month, 1)
+        month_end = date(selected_year, selected_month, calendar.monthrange(selected_year, selected_month)[1])
+        query_end = min(query_end, month_end)
+
+    first_use_qs = _first_use_sarzekrokbedna_range_qs(query_start, query_end, device_codes)
 
     cena_za_kg_sq = Cena.objects.filter(
         zakaznik=OuterRef('bedna__zakazka__kamion_prijem__zakaznik'),
@@ -2517,7 +2594,7 @@ def _build_vyroba_historie_context(year_value=None, month_value=None, today_valu
         predpis=OuterRef('bedna__zakazka__predpis'),
     ).values('cena_za_kg')[:1]
 
-    first_use_year_qs = first_use_year_qs.annotate(
+    first_use_qs = first_use_qs.annotate(
         cena_za_kg_ann=Coalesce(
             Subquery(cena_za_kg_sq, output_field=DecimalField(max_digits=10, decimal_places=2)),
             Value(Decimal('0.00')), output_field=DecimalField(max_digits=10, decimal_places=2),
@@ -2530,7 +2607,7 @@ def _build_vyroba_historie_context(year_value=None, month_value=None, today_valu
     )
 
     grouped = (
-        first_use_year_qs
+        first_use_qs
         .values('krok__datum', 'krok__zarizeni__kod_zarizeni')
         .annotate(
             total_kg=Sum('bedna__hmotnost'),
@@ -2576,8 +2653,7 @@ def _build_vyroba_historie_context(year_value=None, month_value=None, today_valu
     krok_grouped = (
         SarzeKrok.objects
         .filter(
-            datum__gte=year_start,
-            datum__lte=year_end,
+            datum__range=(query_start, query_end),
             zarizeni__kod_zarizeni__in=device_codes,
             krok_bedny__bedna__isnull=False,
         )
@@ -2588,19 +2664,9 @@ def _build_vyroba_historie_context(year_value=None, month_value=None, today_valu
 
     prostoj_day_data = {}
     work_day_data = {}
-    prostoj_kroky = (
-        SarzeKrok.objects
-        .filter(
-            datum__gte=year_start,
-            datum__lte=year_end,
-            zarizeni__kod_zarizeni__in=device_codes,
-        )
-        .select_related('zarizeni')
-    )
-    for krok in prostoj_kroky:
+    for krok, prodleva in _vyroba_prostoj_kroky(query_start, query_end, device_codes):
         row_date = krok.datum
         code = krok.zarizeni.kod_zarizeni
-        prodleva = krok.prodleva
         prostoj_minutes = max(prodleva - 10, 0) if isinstance(prodleva, int) else 0
 
         work_bucket = work_day_data.setdefault(
@@ -2755,158 +2821,76 @@ def _build_vyroba_historie_context(year_value=None, month_value=None, today_valu
             logger.warning("Nepodařilo se spočítat cenu za rošt.", exc_info=True)
             return Decimal('0.00')
 
-    if elapsed_end is None:
-        elapsed_days_year = 0
-        year_totals = {'xl1': Decimal('0'), 'xl2': Decimal('0'), 'total': Decimal('0')}
-        year_prices = {'xl1': Decimal('0'), 'xl2': Decimal('0'), 'total': Decimal('0')}
-        year_step_count = 0
-        year_prostoj_minutes = {'xl1': 0, 'xl2': 0, 'total': 0}
-        year_work_days = {'xl1': 0, 'xl2': 0, 'total': 0}
-    else:
-        elapsed_days_year = (elapsed_end - year_start).days + 1
-        year_totals = _sum_day_range(year_start, elapsed_end)
-        year_prices = _sum_price_day_range(year_start, elapsed_end)
-        year_step_count = _sum_step_range(year_start, elapsed_end)
-        year_prostoj_minutes = _sum_prostoj_minutes_range(year_start, elapsed_end)
-        year_work_days = _sum_work_days_range(year_start, elapsed_end)
-
-    yearly_avg = {
-        'xl1': _avg_kg_per_day_int(year_totals['xl1'], elapsed_days_year),
-        'xl2': _avg_kg_per_day_int(year_totals['xl2'], elapsed_days_year),
-        'total': _avg_kg_per_day_int(year_totals['total'], elapsed_days_year),
-    }
-    yearly_rost_utilization = _kg_per_rost_int(year_totals['total'], year_step_count)
-    yearly_price_per_rost = _price_per_rost(year_prices['total'], year_step_count)
-    yearly_xl1_prostoj = _avg_prostoj_hours_display(year_prostoj_minutes['xl1'], year_work_days['xl1'])
-    yearly_xl2_prostoj = _avg_prostoj_hours_display(year_prostoj_minutes['xl2'], year_work_days['xl2'])
-    yearly_prostoj_avg = {
-        'xl1_display': yearly_xl1_prostoj,
-        'xl2_display': yearly_xl2_prostoj,
-        'total_display': _sum_hours_display(yearly_xl1_prostoj, yearly_xl2_prostoj),
-    }
-
-    monthly_rows = []
-    for month_no in range(1, 13):
-        month_start = date(selected_year, month_no, 1)
-        month_end = date(selected_year, month_no, calendar.monthrange(selected_year, month_no)[1])
-        if elapsed_end is None or month_start > elapsed_end:
-            elapsed_days = 0
-            totals = {'xl1': Decimal('0'), 'xl2': Decimal('0'), 'total': Decimal('0')}
-            prices = {'xl1': Decimal('0'), 'xl2': Decimal('0'), 'total': Decimal('0')}
-            step_count = 0
-            prostoj_minutes = {'xl1': 0, 'xl2': 0, 'total': 0}
-            work_days = {'xl1': 0, 'xl2': 0, 'total': 0}
-        else:
-            month_elapsed_end = min(month_end, elapsed_end)
-            elapsed_days = (month_elapsed_end - month_start).days + 1
-            totals = _sum_day_range(month_start, month_elapsed_end)
-            prices = _sum_price_day_range(month_start, month_elapsed_end)
-            step_count = _sum_step_range(month_start, month_elapsed_end)
-            prostoj_minutes = _sum_prostoj_minutes_range(month_start, month_elapsed_end)
-            work_days = _sum_work_days_range(month_start, month_elapsed_end)
+    def _period_row(start_day, end_day):
+        period_end = min(end_day, elapsed_end) if elapsed_end is not None else None
+        elapsed_days = max((period_end - start_day).days + 1, 0) if period_end else 0
+        totals = _sum_day_range(start_day, period_end)
+        prices = _sum_price_day_range(start_day, period_end)
+        step_count = _sum_step_range(start_day, period_end)
+        prostoj_minutes = _sum_prostoj_minutes_range(start_day, period_end)
+        work_days = _sum_work_days_range(start_day, period_end)
 
         avg_xl1 = _avg_kg_per_day_int(totals['xl1'], elapsed_days)
         avg_xl2 = _avg_kg_per_day_int(totals['xl2'], elapsed_days)
         avg_total = _avg_kg_per_day_int(totals['total'], elapsed_days)
         rost_utilization = _kg_per_rost_int(totals['total'], step_count)
         price_per_rost = _price_per_rost(prices['total'], step_count)
+        prostoj_xl1 = _avg_prostoj_hours_display(prostoj_minutes['xl1'], work_days['xl1'])
+        prostoj_xl2 = _avg_prostoj_hours_display(prostoj_minutes['xl2'], work_days['xl2'])
 
-        month_xl1_prostoj = _avg_prostoj_hours_display(prostoj_minutes['xl1'], work_days['xl1'])
-        month_xl2_prostoj = _avg_prostoj_hours_display(prostoj_minutes['xl2'], work_days['xl2'])
+        return {
+            'elapsed_days': elapsed_days,
+            'avg': {
+                'xl1': avg_xl1,
+                'xl2': avg_xl2,
+                'total': avg_total,
+                'xl1_display': _format_kg(avg_xl1),
+                'xl2_display': _format_kg(avg_xl2),
+                'total_display': _format_kg(avg_total),
+            },
+            'vytizeni_rostu': {
+                'value': rost_utilization,
+                'display': _format_kg(rost_utilization),
+            },
+            'cena_za_rost': {
+                'value': price_per_rost,
+                'display': _format_price(price_per_rost),
+            },
+            'prostoj_avg': {
+                'xl1_display': prostoj_xl1,
+                'xl2_display': prostoj_xl2,
+                'total_display': _sum_hours_display(prostoj_xl1, prostoj_xl2),
+            },
+        }
 
-        monthly_rows.append(
-            {
+    yearly = None
+    monthly_rows = []
+    if include_summary:
+        yearly = _period_row(year_start, year_end)
+        for month_no, label in enumerate(month_labels, start=1):
+            month_start = date(selected_year, month_no, 1)
+            month_end = date(selected_year, month_no, calendar.monthrange(selected_year, month_no)[1])
+            monthly_rows.append({
                 'month': month_no,
-                'label': month_labels[month_no - 1],
-                'elapsed_days': elapsed_days,
-                'avg': {
-                    'xl1': avg_xl1,
-                    'xl2': avg_xl2,
-                    'total': avg_total,
-                    'xl1_display': _format_kg(avg_xl1),
-                    'xl2_display': _format_kg(avg_xl2),
-                    'total_display': _format_kg(avg_total),
-                },
-                'vytizeni_rostu': {
-                    'value': rost_utilization,
-                    'display': _format_kg(rost_utilization),
-                },
-                'cena_za_rost': {
-                    'value': price_per_rost,
-                    'display': _format_price(price_per_rost),
-                },
-                'prostoj_avg': {
-                    'xl1_display': month_xl1_prostoj,
-                    'xl2_display': month_xl2_prostoj,
-                    'total_display': _sum_hours_display(month_xl1_prostoj, month_xl2_prostoj),
-                },
-            }
-        )
+                'label': label,
+                **_period_row(month_start, month_end),
+            })
 
     weekly_rows = []
-    week_start = year_start - timedelta(days=year_start.weekday())
-    week_no = 1
-    while week_start <= year_end:
-        week_end = week_start + timedelta(days=6)
-        in_year_start = max(week_start, year_start)
-        in_year_end = min(week_end, year_end)
-
-        if elapsed_end is None or in_year_start > elapsed_end:
-            elapsed_days = 0
-            totals = {'xl1': Decimal('0'), 'xl2': Decimal('0'), 'total': Decimal('0')}
-            prices = {'xl1': Decimal('0'), 'xl2': Decimal('0'), 'total': Decimal('0')}
-            step_count = 0
-            prostoj_minutes = {'xl1': 0, 'xl2': 0, 'total': 0}
-            work_days = {'xl1': 0, 'xl2': 0, 'total': 0}
-        else:
-            week_elapsed_end = min(in_year_end, elapsed_end)
-            elapsed_days = (week_elapsed_end - in_year_start).days + 1
-            totals = _sum_day_range(in_year_start, week_elapsed_end)
-            prices = _sum_price_day_range(in_year_start, week_elapsed_end)
-            step_count = _sum_step_range(in_year_start, week_elapsed_end)
-            prostoj_minutes = _sum_prostoj_minutes_range(in_year_start, week_elapsed_end)
-            work_days = _sum_work_days_range(in_year_start, week_elapsed_end)
-
-        avg_xl1 = _avg_kg_per_day_int(totals['xl1'], elapsed_days)
-        avg_xl2 = _avg_kg_per_day_int(totals['xl2'], elapsed_days)
-        avg_total = _avg_kg_per_day_int(totals['total'], elapsed_days)
-        rost_utilization = _kg_per_rost_int(totals['total'], step_count)
-        price_per_rost = _price_per_rost(prices['total'], step_count)
-
-        week_xl1_prostoj = _avg_prostoj_hours_display(prostoj_minutes['xl1'], work_days['xl1'])
-        week_xl2_prostoj = _avg_prostoj_hours_display(prostoj_minutes['xl2'], work_days['xl2'])
-
-        weekly_rows.append(
-            {
+    if include_weekly:
+        week_start = year_start - timedelta(days=year_start.weekday())
+        week_no = 1
+        while week_start <= year_end:
+            in_year_start = max(week_start, year_start)
+            in_year_end = min(week_start + timedelta(days=6), year_end)
+            weekly_rows.append({
                 'week_no': week_no,
                 'label': f'{week_no:02d}',
                 'date_range': f"{in_year_start.strftime('%d.%m.')} - {in_year_end.strftime('%d.%m.')}",
-                'elapsed_days': elapsed_days,
-                'avg': {
-                    'xl1': avg_xl1,
-                    'xl2': avg_xl2,
-                    'total': avg_total,
-                    'xl1_display': _format_kg(avg_xl1),
-                    'xl2_display': _format_kg(avg_xl2),
-                    'total_display': _format_kg(avg_total),
-                },
-                'vytizeni_rostu': {
-                    'value': rost_utilization,
-                    'display': _format_kg(rost_utilization),
-                },
-                'cena_za_rost': {
-                    'value': price_per_rost,
-                    'display': _format_price(price_per_rost),
-                },
-                'prostoj_avg': {
-                    'xl1_display': week_xl1_prostoj,
-                    'xl2_display': week_xl2_prostoj,
-                    'total_display': _sum_hours_display(week_xl1_prostoj, week_xl2_prostoj),
-                },
-            }
-        )
-        week_no += 1
-        week_start += timedelta(days=7)
+                **_period_row(in_year_start, in_year_end),
+            })
+            week_no += 1
+            week_start += timedelta(days=7)
 
     month_detail = None
     if selected_month is not None:
@@ -2977,28 +2961,10 @@ def _build_vyroba_historie_context(year_value=None, month_value=None, today_valu
             'selected_year': selected_year,
             'available_years': years_with_data,
             'selected_month': selected_month,
-            'yearly': {
-                'elapsed_days': elapsed_days_year,
-                'avg': {
-                    'xl1': yearly_avg['xl1'],
-                    'xl2': yearly_avg['xl2'],
-                    'total': yearly_avg['total'],
-                    'xl1_display': _format_kg(yearly_avg['xl1']),
-                    'xl2_display': _format_kg(yearly_avg['xl2']),
-                    'total_display': _format_kg(yearly_avg['total']),
-                },
-                'vytizeni_rostu': {
-                    'value': yearly_rost_utilization,
-                    'display': _format_kg(yearly_rost_utilization),
-                },
-                'cena_za_rost': {
-                    'value': yearly_price_per_rost,
-                    'display': _format_price(yearly_price_per_rost),
-                },
-                'prostoj_avg': yearly_prostoj_avg,
-            },
+            'yearly': yearly,
             'monthly_rows': monthly_rows,
             'weekly_rows': weekly_rows,
+            'weekly_chart': _build_vyroba_weekly_chart(weekly_rows) if include_weekly else None,
             'month_detail': month_detail,
         },
         'db_table': 'dashboard_vyroba_historie',
@@ -4118,14 +4084,22 @@ def dashboard_casy_smen_csv_view(request):
 
 
 @login_required
+@vary_on_headers('HX-Request')
 def dashboard_vyroba_historie_view(request):
     """
     Roční přehled historie výroby vrutů pro TQF XL1 / TQF XL2.
     """
     year_value = request.GET.get('rok')
-    context = _build_vyroba_historie_context(year_value=year_value)
+    show_weekly = request.GET.get('tydny') == '1'
+    weekly_only = show_weekly and request.htmx
+    context = _build_vyroba_historie_context(
+        year_value=year_value, include_summary=not weekly_only, include_weekly=show_weekly,
+    )
+    if weekly_only:
+        return render(request, 'orders/partials/dashboard_vyroba_historie_tydny.html', context)
     if request.htmx:
         return render(request, "orders/partials/dashboard_vyroba_historie_content.html", context)
+    context['show_weekly'] = show_weekly
     return render(request, 'orders/dashboard_vyroba_historie.html', context)
 
 
@@ -4174,7 +4148,9 @@ def dashboard_vyroba_historie_mesic_view(request):
             return redirect(f"{reverse('dashboard_vyroba_historie')}?rok={year_value}")
         return redirect('dashboard_vyroba_historie')
 
-    context = _build_vyroba_historie_context(year_value=year_value, month_value=month_value)
+    context = _build_vyroba_historie_context(
+        year_value=year_value, month_value=month_value, include_summary=False,
+    )
     if context['vyroba_historie'].get('month_detail') is None:
         if year_value:
             return redirect(f"{reverse('dashboard_vyroba_historie')}?rok={year_value}")

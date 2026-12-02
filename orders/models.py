@@ -2204,10 +2204,13 @@ class SarzeKrok(models.Model):
                     poradi__lt=self.poradi,
                 )
             )
-            .order_by('-datum', '-zacatek', '-poradi')
+            .order_by('-datum', '-zacatek', '-poradi', 'pk')
             .first()
         )
 
+        return self._prodleva_od(predchozi_krok)
+
+    def _prodleva_od(self, predchozi_krok):
         if (
             not predchozi_krok
             or not predchozi_krok.konec

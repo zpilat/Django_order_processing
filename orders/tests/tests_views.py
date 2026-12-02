@@ -5917,7 +5917,7 @@ class VyrobaDashboardContextTests(TestCase):
 			program="p",
 		)
 
-		ctx = _build_vyroba_historie_context(year_value=2026, today_value=today_value)
+		ctx = _build_vyroba_historie_context(year_value=2026, today_value=today_value, include_weekly=True)
 		yearly = ctx["vyroba_historie"]["yearly"]
 		monthly_rows = ctx["vyroba_historie"]["monthly_rows"]
 		weekly_rows = ctx["vyroba_historie"]["weekly_rows"]
@@ -5937,6 +5937,13 @@ class VyrobaDashboardContextTests(TestCase):
 		self.assertEqual(weekly_rows[0]["cena_za_rost"]["display"], "1 000")
 		self.assertEqual(monthly_rows[0]["prostoj_avg"]["total_display"], "2,6")
 		self.assertEqual(weekly_rows[0]["prostoj_avg"]["total_display"], "2,6")
+
+		chart = ctx["vyroba_historie"]["weekly_chart"]
+		self.assertEqual([point["label"] for point in chart["points"]], ["01", "02"])
+		first_week, second_week = chart["points"]
+		self.assertTrue(first_week["tooltip"].endswith("XL1 250 kg/den · XL2 125 kg/den"))
+		self.assertTrue(second_week["tooltip"].endswith("XL1 0 kg/den · XL2 0 kg/den"))
+		self.assertLess(float(first_week["xl1_y"]), float(first_week["xl2_y"]))
 
 	def test_vyroba_historie_month_detail_shows_only_elapsed_days(self):
 		today_value = date(2026, 1, 10)
@@ -5979,7 +5986,9 @@ class VyrobaDashboardContextTests(TestCase):
 		)
 		SarzeKrokBedna.objects.create(krok=krok_future, bedna=bedna_future, patro=1)
 
-		ctx = _build_vyroba_historie_context(year_value=2026, month_value=1, today_value=today_value)
+		ctx = _build_vyroba_historie_context(
+			year_value=2026, month_value=1, today_value=today_value, include_summary=False,
+		)
 		month_detail = ctx["vyroba_historie"]["month_detail"]
 
 		self.assertEqual(len(month_detail["rows"]), 10)
@@ -5993,7 +6002,9 @@ class VyrobaDashboardContextTests(TestCase):
 		self.assertEqual(row_by_label["05.01.2026"]["prostoj_avg"]["total_display"], "0,8")
 
 	def test_vyroba_historie_weeks_start_on_monday_and_week_one_contains_jan_first(self):
-		ctx = _build_vyroba_historie_context(year_value=2026, today_value=date(2026, 1, 10))
+		ctx = _build_vyroba_historie_context(
+			year_value=2026, today_value=date(2026, 1, 10), include_summary=False, include_weekly=True,
+		)
 		weekly_rows = ctx["vyroba_historie"]["weekly_rows"]
 
 		self.assertGreaterEqual(len(weekly_rows), 2)
@@ -6036,6 +6047,30 @@ class VyrobaDashboardContextTests(TestCase):
 
 		self.assertEqual(row_by_label["10.01.2026"]["prostoj_avg"]["xl1_display"], "0,0")
 		self.assertEqual(row_by_label["10.01.2026"]["prostoj_avg"]["total_display"], "0,0")
+
+	def test_vyroba_historie_prostoj_uses_prior_year_and_shared_step_start(self):
+		previous_day = date(2025, 12, 31)
+		current_day = date(2026, 1, 1)
+		steps = [
+			(previous_day, time(22), time(8)),
+			(current_day, time(9), time(9, 50)),
+			(current_day, time(9), time(10, 30)),
+			(current_day, time(11), None),
+		]
+		for cislo_sarze, (step_day, start, end) in enumerate(steps, start=520):
+			sarze = Sarze.objects.create(cislo_sarze=cislo_sarze, datum_zalozeni=step_day)
+			SarzeKrok.objects.create(
+				sarze=sarze, poradi=1, datum=step_day, zarizeni=self.dev_xl1,
+				zacatek=start, datum_konce=current_day if end else None, konec=end, operator="op",
+			)
+
+		with self.assertNumQueries(5):
+			ctx = _build_vyroba_historie_context(
+				year_value=2026, month_value=1, today_value=current_day, include_summary=False,
+			)
+		row = ctx["vyroba_historie"]["month_detail"]["rows"][0]
+		# Both 09:00 steps contribute 50 minutes, and the 11:00 step contributes 60.
+		self.assertEqual(row["prostoj_avg"]["xl1_display"], "2,7")
 
 	def test_vyroba_zakaznici_vyuziti_splits_weekly_usage_by_customer(self):
 		today_value = date(2026, 1, 10)
@@ -6080,6 +6115,36 @@ class VyrobaDashboardContextTests(TestCase):
 		self.assertEqual(data["total_row"]["total"]["display"], "1 000")
 
 class VyrobaHistorieViewTests(ViewsTestBase):
+	def test_historie_initial_page_shows_summary_and_schedules_weekly_fragment(self):
+		url = reverse("dashboard_vyroba_historie")
+		year = timezone.localdate().year
+		resp = self.client.get(url, {"rok": year})
+		self.assertContains(resp, '<details id="vyroba-historie-tydny" class="card shadow-sm">')
+		self.assertContains(resp, f'hx-get="{url}?rok={year}&amp;tydny=1"')
+		self.assertContains(resp, 'hx-trigger="load delay:200ms, every 60m"')
+		self.assertContains(resp, reverse("dashboard_vyroba_historie_mesic"))
+		self.assertEqual(resp.context["vyroba_historie"]["weekly_rows"], [])
+		self.assertTemplateNotUsed(resp, "orders/partials/dashboard_vyroba_historie_tydny.html")
+		self.assertNotContains(resp, 'id="vyroba-tydny-chart-title"')
+
+	def test_historie_weekly_request_returns_the_weekly_table_and_chart(self):
+		resp = self.client.get(
+			reverse("dashboard_vyroba_historie"), {"tydny": "1"}, headers={"HX-Request": "true"},
+		)
+		self.assertTemplateUsed(resp, "orders/partials/dashboard_vyroba_historie_tydny.html")
+		self.assertTemplateNotUsed(resp, "orders/partials/dashboard_vyroba_historie_content.html")
+		self.assertIsNone(resp.context["vyroba_historie"]["yearly"])
+		self.assertTrue(resp.context["vyroba_historie"]["weekly_rows"])
+		self.assertContains(resp, '<polyline ', count=2)
+		self.assertNotContains(resp, 'stroke-dasharray')
+
+	def test_historie_weekly_link_works_without_htmx(self):
+		resp = self.client.get(reverse("dashboard_vyroba_historie"), {"tydny": "1"})
+		self.assertContains(resp, '<details id="vyroba-historie-tydny" class="card shadow-sm" open>')
+		self.assertTemplateUsed(resp, "orders/partials/dashboard_vyroba_historie_content.html")
+		self.assertTemplateUsed(resp, "orders/partials/dashboard_vyroba_historie_tydny.html")
+		self.assertContains(resp, 'id="vyroba-tydny-chart-title"', count=1)
+
 	def test_zakaznici_vyuziti_view_renders_page(self):
 		resp = self.client.get(reverse("dashboard_vyroba_zakaznici_vyuziti"), {"rok": timezone.localdate().year})
 		self.assertEqual(resp.status_code, 200)
