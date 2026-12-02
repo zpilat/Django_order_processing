@@ -283,19 +283,32 @@ class SpxCertificateTests(KontrolaBednyTestBase):
             renderer.return_value.write_pdf.return_value = b'%PDF-test'
             self.assertEqual(self.client.get(self.url).status_code, 200)
         html = renderer.call_args.kwargs['string']
-        notices = html[html.index('We hereby confirm that the parts listed above'):].split('<hr>', 1)[0]
+        notices = ' '.join(html[html.index('We hereby confirm that the parts listed above'):].split('<hr>', 1)[0].split())
         self.assertIn(
-            '<li><strong>surface hardness high</strong> for the orders '
-            f'<strong>000123456, 987654321</strong> and crates <strong>{fourth.cislo_bedny}</strong></li>',
+            'The deviations <strong>torsional strength high</strong> for the orders <strong>000123456</strong> '
+            'and <strong>surface hardness high</strong> for the orders '
+            f'<strong>000123456, 987654321</strong> and crates <strong>{fourth.cislo_bedny}</strong> '
+            'were accepted by the customer under special authorisation.',
             notices,
         )
-        self.assertIn('<li><strong>torsional strength high</strong> for the orders <strong>000123456</strong></li>', notices)
         self.assertNotIn('deflection out of tolerance', notices)
         self.assertNotIn('core hardness low', notices)
-        approval = 'was accepted by the customer under special authorisation.'
-        self.assertEqual(notices.count(approval), 1)
+        self.assertEqual(notices.count('accepted by the customer under special authorisation.'), 1)
         self.assertEqual(notices.count('does not constitute a permanent amendment to the technical specification.'), 1)
-        self.assertGreater(notices.index(approval), notices.index('</ul>'))
+
+    def test_single_deviation_uses_singular_approval_sentence(self):
+        """U jedné odchylky se tiskne původní věta s důvodem i číslem uvnitř."""
+        html = render_to_string('orders/protokol_kamion_vydej_spx.html', {
+            'kamion': self.truck,
+            'certificate_deviations': [{'label': 'surface hardness high', 'orders': ['123456789'], 'crates': []}],
+        })
+        self.assertIn(
+            'The deviation <strong>surface hardness high</strong> for the orders <strong>123456789</strong> '
+            'was accepted by the customer under special authorisation. '
+            'This authorisation applies exclusively to the specified batches '
+            'and does not constitute a permanent amendment to the technical specification.',
+            ' '.join(html.split()),
+        )
 
     def test_every_deviation_reason_has_an_english_certificate_label(self):
         """Přidání dalšího důvodu vyžaduje doplnění překladu certifikátu."""
