@@ -3050,6 +3050,25 @@ class BednyKNavezeniViewTests(ViewsTestBase):
 		self.assertEqual(len(a_group["zakazky_group"]), 1)
 		self.assertEqual(len(a_group["zakazky_group"][0]["bedny"]), 2)
 
+	def test_position_map_shows_only_delivered_crates_on_page_and_refresh(self):
+		self.b_eur_pr.pozice = Pozice.objects.create(kod="J", kapacita=10)
+		for bedna in (self.b_nav1, self.b_nav2, self.b_eur_pr):
+			bedna.stav_bedny = StavBednyChoice.NAVEZENO
+			bedna.save()
+
+		expected = {kod: [] for kod in "ABCDEFGHIJ"}
+		expected["A"] = [self.b_nav1.cislo_bedny, self.b_nav2.cislo_bedny]
+		expected["J"] = [self.b_eur_pr.cislo_bedny]
+		url = reverse("dashboard_bedny_k_navezeni")
+		for headers in ({}, {"HTTP_HX_REQUEST": "true"}):
+			with self.subTest(headers=headers):
+				response = self.client.get(url, **headers)
+				position_map = response.context["navezene_bedny_podle_pozice"]
+				self.assertEqual(list(position_map.items()), list(expected.items()))
+				self.assertContains(response, 'class="pozice-beden-bedna"', count=3)
+				self.assertContains(response, f'<li class="pozice-beden-bedna">{self.b_nav1.cislo_bedny}</li>')
+				self.assertContains(response, f'<td>{self.b_nav3.cislo_bedny}</td>')
+
 	def test_groups_include_empty_positions_without_bedny(self):
 		Bedna.objects.filter(pk__in=[self.b_nav1.pk, self.b_nav2.pk, self.b_nav3.pk]).update(
 			stav_bedny=StavBednyChoice.PRIJATO,

@@ -1,4 +1,26 @@
-{% load custom_filters %}
+{% load custom_filters l10n %}
+
+<section class="pozice-beden" aria-labelledby="pozice-beden-nadpis">
+  <h2 id="pozice-beden-nadpis" class="h4 mb-3">Navezené bedny podle pozic</h2>
+  <div class="pozice-beden-viewport" role="region" aria-labelledby="pozice-beden-nadpis" tabindex="0">
+    <div class="pozice-beden-mrizka">
+      {% for kod, cisla_beden in navezene_bedny_podle_pozice.items %}
+        <div class="pozice-beden-sloupec">
+          <h3 class="pozice-beden-kod"><span class="visually-hidden">Pozice </span>{{ kod }}</h3>
+          {% if cisla_beden %}
+            <ul class="pozice-beden-seznam list-unstyled m-0" role="list">
+              {% for cislo_bedny in cisla_beden %}
+                <li class="pozice-beden-bedna">{{ cislo_bedny|unlocalize }}</li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="pozice-beden-prazdna">Prázdná</p>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
 
 <div class="row flex-nowrap justify-content-center overflow-auto">
   <div id="knavezeni-dashboard" class="col-xxl-5 col-xl-6 col-lg-8 col-md-10 col-sm-12 mb-4">

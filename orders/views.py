@@ -4363,6 +4363,7 @@ def _split_bedny_k_navezeni_groups_by_nasledne(groups):
 def dashboard_bedny_k_navezeni_view(request):
     """
     Zobrazí všechny bedny se stavem K_NAVEZENI, seskupené podle pozice a zakázky.
+    Nad tabulkou zobrazí bedny ve stavu NAVEZENO v pozicích A–J.
 
     Sloupce: artikl, číslo bedny, rozměr (průměr x délka), popis, poznámka.
     Seskupeno podle pozice (kód pozice), setříděno podle pozice a čísla bedny.
@@ -4593,8 +4594,21 @@ def dashboard_bedny_k_navezeni_view(request):
         # I při neplatném POSTu přesměruj zpět (PRG), ať se neodesílá formulář znovu po refreshi
         return redirect('dashboard_bedny_k_navezeni')
     
+    navezene_bedny_podle_pozice = {kod: [] for kod in 'ABCDEFGHIJ'}
+    navezene_bedny = (
+        Bedna.objects.filter(
+            stav_bedny=StavBednyChoice.NAVEZENO,
+            pozice__kod__in=navezene_bedny_podle_pozice,
+        )
+        .order_by('pozice__kod', 'cislo_bedny')
+        .values_list('pozice__kod', 'cislo_bedny')
+    )
+    for kod, cislo_bedny in navezene_bedny:
+        navezene_bedny_podle_pozice[kod].append(cislo_bedny)
+
     context = {
         'groups': _get_bedny_k_navezeni_groups(),
+        'navezene_bedny_podle_pozice': navezene_bedny_podle_pozice,
         'db_table': 'bedny_k_navezeni',
         'current_time': timezone.now(),
         'pozice_kody': pozice_kody,

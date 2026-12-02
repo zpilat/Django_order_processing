@@ -68,7 +68,9 @@ Přehled nevyřazuje bedny podle příznaků **Pozastaveno** nebo **Fakturovat**
 
 Označení **Po exspiraci** znamená stáří příjmu podle uvedeného pravidla; samo nepotvrzuje technologickou nezpůsobilost výrobku.
 
-**Přehled beden k navezení** (`/bedny/k-navezeni/`) obsahuje pouze bedny K navezení, seskupené podle pozice a zakázky. Zobrazuje také prázdné pozice. Pořadí zakázek a příznak následné práce slouží organizaci navezení; nejsou výrobním stavem ani prioritou zakázky. Při tisku jsou části „nyní“ a následné zakázky oddělené.
+Na stránce **Přehled beden k navezení** (`/bedny/k-navezeni/`) je nad tabulkou mřížka **Navezené bedny podle pozic**. Každá pozice A–J má vlastní sloupec, kde jsou potvrzeně navezené bedny jako obdélníky s číslem. Sloupce bez beden ve stavu Navezeno mají popisek **Prázdná**. Na úzké obrazovce lze mřížkou posouvat do stran. Přehled se obnovuje každou minutu.
+
+Tabulka **Bedny k navezení** obsahuje pouze bedny K navezení, seskupené podle pozice a zakázky. Zobrazuje také prázdné pozice. Pořadí zakázek a příznak následné práce slouží organizaci navezení; nejsou výrobním stavem ani prioritou zakázky. Při tisku jsou části „nyní“ a následné zakázky oddělené.
 
 Přesun šipkou přes okraj pozice přesune bedny zakázky do sousední pozice.
 Každá přesunutá bedna má v historii pracovníka, čas a popis přesunu se zdrojovou
