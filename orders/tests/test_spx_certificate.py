@@ -252,6 +252,7 @@ class SpxCertificateTests(KontrolaBednyTestBase):
         duplicate.save(update_fields=['vyrobni_zakazka'])
         duplicate_control.uvolneni = UvolneniKontrolyChoice.UVOLNENO_S_ODCHYLKOU
         duplicate_control.neshoda_tvrdost_povrchu_vysoka = True
+        duplicate_control.neshoda_vrstva = True
         duplicate_control.save()
 
         _, released_control = self.add_crate()
@@ -285,13 +286,14 @@ class SpxCertificateTests(KontrolaBednyTestBase):
         html = renderer.call_args.kwargs['string']
         notices = ' '.join(html[html.index('We hereby confirm that the parts listed above'):].split('<hr>', 1)[0].split())
         self.assertIn(
-            'The deviations <strong>torsional strength high</strong> for the orders <strong>000123456</strong> '
-            'and <strong>surface hardness high</strong> for the orders '
+            'The deviations <strong>torsional strength high</strong> for the orders <strong>000123456</strong>, '
+            '<strong>surface hardness high</strong> for the orders '
             f'<strong>000123456, 987654321</strong> and crates <strong>{fourth.cislo_bedny}</strong> '
+            'and <strong>nonconforming CHD</strong> for the orders <strong>000123456</strong> '
             'were accepted by the customer under special authorisation.',
             notices,
         )
-        self.assertNotIn('deflection out of tolerance', notices)
+        self.assertNotIn('throwing out of tolerance', notices)
         self.assertNotIn('core hardness low', notices)
         self.assertEqual(notices.count('accepted by the customer under special authorisation.'), 1)
         self.assertEqual(notices.count('does not constitute a permanent amendment to the technical specification.'), 1)
@@ -418,6 +420,8 @@ class SpxCertificateTests(KontrolaBednyTestBase):
 
     def test_direct_link_requires_permission_and_produces_pdf(self):
         """PDF je dostupné po přihlášení s oprávněním prohlížet kamiony."""
+        self.truck.cislo_dl = 'EXP-024-2026-SPX'
+        self.truck.save(update_fields=['cislo_dl'])
         self.assertEqual(self.client.get(self.url).status_code, 302)
         self.client.force_login(self.user)
         with patch('orders.views.HTML') as renderer:
@@ -425,6 +429,10 @@ class SpxCertificateTests(KontrolaBednyTestBase):
             response = self.client.get(self.url)
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response['Content-Type'], 'application/pdf')
+            self.assertEqual(
+                response['Content-Disposition'],
+                "inline; filename=\"3_1_EXP_024_2026.pdf\"; filename*=UTF-8''3_1_EXP_024_2026.pdf",
+            )
             self.assertEqual(response.content, b'%PDF-test')
             renderer.return_value.write_pdf.assert_called_once()
             self.assertNotIn('class="deviation-notice"', renderer.call_args.kwargs['string'])

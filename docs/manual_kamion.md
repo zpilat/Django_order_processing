@@ -90,6 +90,8 @@ PDF ve formátu A4 na výšku se otevře v novém panelu. Pro každou bednu tisk
 
 Vyberte právě jeden kamion výdej zákazníka **SPX** a spusťte **Vytisknout certifikát 3.1 kamionu výdej – SPX**. PDF se vytváří ručně touto akcí z aktuálně uložených kontrol beden. Pro jiného zákazníka akce ani přímý odkaz na PDF certifikát nevytvoří.
 
+Při uložení PDF se použije název podle čísla dodacího listu. Pro `EXP-024-2026-SPX` je to `3_1_EXP_024_2026.pdf`.
+
 Každý řádek odpovídá konkrétní výdejové zakázce. Při částečné expedici se používají pouze bedny oddělené výdejové části, nikoli původní zakázky, jiných výdejů ani jiných zakázek se stejným artiklem.
 
 Certifikát zahrnuje pouze bedny bez příznaku **Atypický průběh**. Atypické bedny se vynechají z výběru měření, kontroly neshod, seznamu výrobních zakázek i hmotnosti **Quantity**. Zakázka složená jen z atypických beden se přeskočí celá. Pokud jsou atypické všechny bedny výdeje, akce zobrazí důvod a PDF nevytvoří.
@@ -103,7 +105,7 @@ Při příslušné neshodě se tisk celého certifikátu zablokuje a upozorněn�
 
 Pokud je některá bedna v certifikátu **Uvolněno QS s odchylkou**, pod prohlášením o shodě se vytiskne anglické potvrzení o schválení zákazníkem. Důvody odchylek a příslušná čísla se tisknou tučně přímo ve větě o schválení. Při více důvodech se všechny uvedou v jedné větě a následuje jedno upřesnění platnosti pouze pro uvedené šarže. Stejný důvod se seskupí přes celý výdej a každé číslo **Bestell-Nr.** se v něm uvede jednou. Pokud výrobní zakázka chybí, vytiskne se interní číslo bedny jako **crates**. Zahrnou se všechny běžné bedny s tímto rozhodnutím včetně beden mimo vzorek pro měření.
 
-V seznamu odchylek označuje **nonconforming case depth** nevyhovující hloubku zakalení při předepsané tvrdosti a **deflection out of tolerance** prohyb mimo toleranci.
+Mezi odchylkami označuje **nonconforming CHD** nevyhovující hloubku zakalení při předepsané tvrdosti a **throwing out of tolerance** prohyb mimo toleranci.
 
 PDF se při každém otevření znovu sestaví z aktuálně uložených kontrol beden.
 

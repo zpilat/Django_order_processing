@@ -4793,9 +4793,13 @@ def protokol_kamion_vydej_pdf_view(request, pk: int):
 
     pdf_bytes = HTML(string=html_string, base_url=base_url).write_pdf(stylesheets=stylesheets)
 
-    cislo_dl_raw = kamion.cislo_dl or f"kamion_{kamion}"
-    cislo_dl = slugify(cislo_dl_raw, allow_unicode=False) or "kamion"
-    filename = f"protokol_{cislo_dl}.pdf"
+    cislo_dl = slugify((kamion.cislo_dl or '').replace('/', '-')).upper().replace('-', '_').removesuffix('_SPX')
+    if not cislo_dl:
+        if kamion.poradove_cislo is not None:
+            cislo_dl = f'EXP_{kamion.poradove_cislo:03d}_{kamion.datum.year}'
+        else:
+            cislo_dl = f'KAMION_{kamion.pk}'
+    filename = f'3_1_{cislo_dl}.pdf'
 
     response = HttpResponse(pdf_bytes, content_type="application/pdf")
     response['Content-Disposition'] = (
