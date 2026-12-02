@@ -8,6 +8,8 @@ V admin seznamu Bedny nastavte **Stav bedny = Zkontrolováno** a použijte dynam
 
 Bedna s příznakem **Atypický průběh** má v záhlaví upozornění. Používá se pro reklamace a samostatné operace; založení popisuje [manuál beden](manual_bedna.md#atypický-průběh-reklamace-a-samostatné-operace).
 
+Tisk certifikátu 3.1 výdeje SPX zahrnuje pouze běžné bedny. Podmínky tisku popisuje [manuál kamionů](manual_kamion.md#certifikát-31-výdeje-spx-z-měření-beden).
+
 Převod a ruční změna příznaku v adminu vyžadují samostatné `orders.mark_bedna_atypicky_prubeh` vedle běžných administračních práv. Samotné toto oprávnění neumožňuje měřit ani ukládat výstupní kontrolu; k tomu je dál nutné `orders.mark_bedna_zkontrolovano`.
 
 - Tvrdost povrchu a jádra lze zadávat i u beden, které nejsou vybrané běžnými pravidly vzorkování. Stejná podmínka platí pro přehled měření v adminu a pro požadavky i rozsah měření ve vyplněné KKK. Tvrdosti zůstávají nepovinné.

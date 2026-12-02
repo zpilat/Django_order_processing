@@ -35,7 +35,7 @@ Prakticky:
 - Na detailu je inline tabulka beden (`BednaInline`).
 - U expedovaných zakázek jsou úpravy omezené oprávněním.
 
-Certifikát 3.1 výdeje **SPX** se vytváří akcí v agendě Kamiony z aktuálních kontrol beden konkrétní výdejové zakázky. Při částečné expedici používá pouze expedovanou část. Ruční pole Tvrdost povrchu, Tvrdost jádra, Ohyb, Krut a Házení na zakázce pro tento certifikát již nejsou zdrojem. Výběr prvních hodnot z prvních až tří beden a podmínky blokování tisku popisuje [manuál kamionů](manual_kamion.md#certifikát-31-výdeje-spx-z-měření-beden).
+Certifikát 3.1 výdeje **SPX** se vytváří akcí v agendě Kamiony z aktuálních kontrol běžných beden konkrétní výdejové zakázky. Při částečné expedici používá pouze expedovanou část. Zakázka se do certifikátu zahrne, pokud má alespoň jednu bednu bez příznaku Atypický průběh. Ruční pole měření zakázky certifikát nepoužívá. Výběr měření a podmínky tisku popisuje [manuál kamionů](manual_kamion.md#certifikát-31-výdeje-spx-z-měření-beden).
 
 ### Ceny, fakturované hmotnosti a počty beden
 

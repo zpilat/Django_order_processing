@@ -4775,6 +4775,7 @@ def protokol_kamion_vydej_pdf_view(request, pk: int):
     context = {
         "kamion": kamion,
         "certificate_rows": certificate_rows,
+        "certificate_weight": sum(crate.hmotnost or 0 for row in certificate_rows for crate in row['bedny']),
         "generated_at": timezone.now(),
         "issued_by": request.user.get_full_name() if request.user.is_authenticated else "",
         "pdf_static_url": static_url,

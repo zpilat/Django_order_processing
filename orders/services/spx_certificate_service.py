@@ -1,4 +1,4 @@
-from django.db.models import Prefetch
+from django.db.models import Exists, OuterRef, Prefetch
 
 from orders.choices import KamionChoice, TypZkouskyChoice, UvolneniKontrolyChoice
 from orders.models import Bedna, MereniBedny
@@ -16,27 +16,34 @@ MECHANICAL_REASONS = (
 
 
 def build_spx_certificate_rows(kamion):
-    """Sestaví certifikát z aktuálních kontrol pouze výdejových částí zakázek."""
+    """Sestaví certifikát z kontrol běžných beden výdejových zakázek."""
     if kamion.prijem_vydej != KamionChoice.VYDEJ or kamion.zakaznik.zkratka != 'SPX':
         raise ServiceValidationError('Certifikát 3.1 lze tisknout pouze pro kamiony výdej zákazníka SPX.')
 
     measurements = MereniBedny.objects.filter(typ_zkousky__in=MEASUREMENT_TYPES).order_by('poradi', 'pk')
-    crates = Bedna.objects.select_related('kontrola').order_by('cislo_bedny', 'pk').prefetch_related(
+    crates = Bedna.objects.filter(atypicky_prubeh=False).select_related('kontrola')
+    crates = crates.order_by('cislo_bedny', 'pk').prefetch_related(
         Prefetch('kontrola__mereni', queryset=measurements, to_attr='certificate_measurements'),
     )
-    orders = kamion.zakazky_vydej.order_by('pk').prefetch_related(
+    atypical_crates = Bedna.objects.filter(zakazka_id=OuterRef('pk'), atypicky_prubeh=True)
+    orders = kamion.zakazky_vydej.order_by('pk').annotate(
+        has_atypical_crates=Exists(atypical_crates),
+    ).prefetch_related(
         Prefetch('bedny', queryset=crates, to_attr='certificate_crates'),
     )
     rows = []
     errors = []
     for order in orders:
+        if not order.certificate_crates:
+            if not order.has_atypical_crates:
+                errors.append(f'Zakázka {order.artikl} (ID {order.pk}) nemá žádné bedny.')
+            continue
+
         row = {
             'zakazka': order, 'bedny': order.certificate_crates,
             'tvrdost_povrchu': [], 'tvrdost_jadra': [], 'hazeni': [],
             'ohyb': 'OK', 'krut': 'OK',
         }
-        if not row['bedny']:
-            errors.append(f'Zakázka {order.artikl} (ID {order.pk}) nemá žádné bedny.')
         for index, crate in enumerate(row['bedny']):
             control = getattr(crate, 'kontrola', None)
             label = f'Zakázka {order.artikl} (ID {order.pk}), bedna {crate.cislo_bedny}'
@@ -68,8 +75,10 @@ def build_spx_certificate_rows(kamion):
                 row['hazeni'].append(deflection)
         rows.append(row)
 
-    if not rows:
+    if not orders:
         errors.append('Kamion nemá žádné výdejové zakázky.')
+    elif not rows and not errors:
+        errors.append('Kamion obsahuje pouze bedny s atypickým průběhem.')
     if errors:
         raise ServiceValidationError('Certifikát 3.1 nelze vytvořit:\n' + '\n'.join(errors))
     return rows

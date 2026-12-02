@@ -271,6 +271,53 @@ class SpxCertificateTests(KontrolaBednyTestBase):
         with self.assertRaisesMessage(ServiceValidationError, 'nemá žádné výdejové zakázky'):
             build_spx_certificate_rows(self.truck)
 
+    def test_mixed_shipment_excludes_atypical_crates_from_measurements_and_pdf(self):
+        """Atypické bedny ani čistě atypické zakázky se do certifikátu nezahrnou."""
+        Bedna.objects.filter(pk=self.bedna.pk).update(
+            atypicky_prubeh=True, hmotnost=300, vyrobni_zakazka='ATYP-1',
+        )
+        self.control.uvolneni = UvolneniKontrolyChoice.NESHODA
+        self.control.neshoda_krut_vysoky = True
+        self.control.save()
+        Bedna.objects.create(zakazka=self.order, atypicky_prubeh=True, hmotnost=400, vyrobni_zakazka='ATYP-2')
+        standard_crates = [self.add_crate()[0] for _ in range(3)]
+        for crate, weight in zip(standard_crates, (10, 20, 60)):
+            crate.hmotnost = weight
+            crate.vyrobni_zakazka = f'BEZNA-{weight}'
+            crate.save(update_fields=['hmotnost', 'vyrobni_zakazka'])
+
+        atypical_order = self.make_unshipped_order()
+        atypical_order.artikl = 'ATYP-ARTIKL'
+        atypical_order.kamion_vydej = self.truck
+        atypical_order.save(update_fields=['artikl', 'kamion_vydej'])
+        Bedna.objects.create(zakazka=atypical_order, atypicky_prubeh=True, hmotnost=500)
+
+        self.assertEqual(self.action()[0].url, self.url)
+        self.client.force_login(self.user)
+        with patch('orders.views.HTML') as renderer:
+            renderer.return_value.write_pdf.return_value = b'%PDF-test'
+            self.assertEqual(self.client.get(self.url).status_code, 200)
+        html = renderer.call_args.kwargs['string']
+        self.assertIn('<td class="value">90 kg</td>', html)
+        self.assertIn('<td><div>360</div><div>360</div><div>360</div></td>', html)
+        for weight in (10, 20, 60):
+            self.assertIn(f'<li>BEZNA-{weight}</li>', html)
+        self.assertNotIn('ATYP-', html)
+        self.assertNotIn('350,1234', html)
+
+    def test_only_atypical_crates_give_clear_message_without_rendering_pdf(self):
+        """I uložená měření atypické bedny neposkytují podklad pro tento certifikát."""
+        Bedna.objects.filter(pk=self.bedna.pk).update(atypicky_prubeh=True)
+        response, messages = self.action()
+        reason = 'Kamion obsahuje pouze bedny s atypickým průběhem.'
+        self.assertIsNone(response)
+        self.assertIn(reason, ' '.join(messages))
+
+        self.client.force_login(self.user)
+        with patch('orders.views.HTML') as renderer:
+            self.assertContains(self.client.get(self.url), reason, status_code=400)
+            renderer.assert_not_called()
+
     def make_unshipped_order(self):
         return Zakazka.objects.create(
             kamion_prijem=self.order.kamion_prijem, artikl='Nevydaná', predpis=self.order.predpis,

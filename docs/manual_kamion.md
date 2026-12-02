@@ -92,12 +92,14 @@ Vyberte právě jeden kamion výdej zákazníka **SPX** a spusťte **Vytisknout 
 
 Každý řádek odpovídá konkrétní výdejové zakázce. Při částečné expedici se používají pouze bedny oddělené výdejové části, nikoli původní zakázky, jiných výdejů ani jiných zakázek se stejným artiklem.
 
-- **Tvrdost povrchu a Tvrdost jádra:** z každé z prvních tří beden podle čísla bedny se tiskne první uložená hodnota příslušné zkoušky podle pořadí měření. Má-li zakázka jednu nebo dvě bedny, tiskne se jedna nebo dvě hodnoty. Chybějící měření se nenahrazuje hodnotou ze čtvrté či další bedny.
+Certifikát zahrnuje pouze bedny bez příznaku **Atypický průběh**. Atypické bedny se vynechají z výběru měření, kontroly neshod, seznamu výrobních zakázek i hmotnosti **Quantity**. Zakázka složená jen z atypických beden se přeskočí celá. Pokud jsou atypické všechny bedny výdeje, akce zobrazí důvod a PDF nevytvoří.
+
+- **Tvrdost povrchu a Tvrdost jádra:** z každé z prvních tří běžných beden podle čísla bedny se tiskne první uložená hodnota příslušné zkoušky podle pořadí měření. Má-li zakázka jednu nebo dvě běžné bedny, tiskne se jedna nebo dvě hodnoty. Chybějící měření se nenahrazuje hodnotou ze čtvrté či další běžné bedny.
 - **Házení (Throwing):** stejný výběr beden; u každé bedny se použije první hodnota **Prohybu po rovnání**, pokud existuje, jinak první hodnota **Prohybu po TZ**. Nula je platné měření. Prohyb po koulení se nepoužívá.
 - Hodnoty obou tvrdostí i házení jsou v jednotlivých buňkách **pod sebou**, ve stejném pořadí beden.
-- **Ohyb a Krut:** tiskne se **OK**, pokud žádná bedna této výdejové zakázky nemá aktuálně **Uvolnění = Neshoda** s důvodem **Ohyb nízký**, respektive **Krut nízký / Krut vysoký**. Kontrolují se všechny bedny, i čtvrtá a další. **Uvolněno QS s odchylkou** dává také OK, i když zůstává příslušný důvod zaškrtnutý. Historické záznamy již vyřešených neshod výsledek neovlivňují. Výsledek se nepřepočítává z číselných hodnot ohybu a krutu.
+- **Ohyb a Krut:** tiskne se **OK**, pokud žádná běžná bedna této výdejové zakázky nemá aktuálně **Uvolnění = Neshoda** s důvodem **Ohyb nízký**, respektive **Krut nízký / Krut vysoký**. Kontrolují se všechny běžné bedny, i čtvrtá a další. **Uvolněno QS s odchylkou** dává také OK, i když zůstává příslušný důvod zaškrtnutý. Historické záznamy již vyřešených neshod výsledek neovlivňují. Výsledek se nepřepočítává z číselných hodnot ohybu a krutu.
 
-Při příslušné neshodě se tisk celého certifikátu zablokuje a upozornění uvede zakázku, číslo bedny a důvod. Stejně se tisk zablokuje, pokud u některé z prvních až tří beden chybí některá tvrdost nebo oba použitelné prohyby. Menší skutečný počet beden je v pořádku; chybějící měření u existující bedny je nutné doplnit. Prázdný kamion nebo výdejová zakázka bez beden certifikát nevytvoří. Stejné podmínky se znovu ověří i při přímém otevření PDF.
+Při příslušné neshodě se tisk celého certifikátu zablokuje a upozornění uvede zakázku, číslo bedny a důvod. Stejně se tisk zablokuje, pokud u některé z prvních tří běžných beden chybí některá tvrdost nebo oba použitelné prohyby. Pokud jsou běžné bedny jen jedna nebo dvě, stačí jejich měření. Prázdný kamion nebo výdejová zakázka bez beden certifikát nevytvoří. Stejné podmínky se znovu ověří i při přímém otevření PDF.
 
 PDF se při každém otevření znovu sestaví z aktuálně uložených měření beden.
 
