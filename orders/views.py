@@ -67,7 +67,7 @@ from .services.casy_smen_export_service import build_mesicni_export_pater, last_
 from .services.casy_vykladani_service import build_casy_vykladani_prehled
 from .services.evidence_neshod_service import zaznamenat_neshodu
 from .services.exceptions import ServiceValidationError
-from .services.spx_certificate_service import build_spx_certificate_rows
+from .services.spx_certificate_service import build_spx_certificate_deviations, build_spx_certificate_rows
 from .services.stav_bedny_service import (
     vyhodnotit_tryskani_pri_zakaleni, duvody_neuplne_kontroly,
     vyhodnotit_stavy_pri_zkontrolovani,
@@ -4775,6 +4775,7 @@ def protokol_kamion_vydej_pdf_view(request, pk: int):
     context = {
         "kamion": kamion,
         "certificate_rows": certificate_rows,
+        "certificate_deviations": build_spx_certificate_deviations(certificate_rows),
         "certificate_weight": sum(crate.hmotnost or 0 for row in certificate_rows for crate in row['bedny']),
         "generated_at": timezone.now(),
         "issued_by": request.user.get_full_name() if request.user.is_authenticated else "",

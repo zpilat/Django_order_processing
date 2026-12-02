@@ -1,7 +1,9 @@
+from collections import defaultdict
+
 from django.db.models import Exists, OuterRef, Prefetch
 
 from orders.choices import KamionChoice, TypZkouskyChoice, UvolneniKontrolyChoice
-from orders.models import Bedna, MereniBedny
+from orders.models import Bedna, KontrolaBedny, MereniBedny
 
 from .exceptions import ServiceValidationError
 
@@ -13,6 +15,21 @@ MEASUREMENT_TYPES = (
 MECHANICAL_REASONS = (
     'neshoda_ohyb_nizky', 'neshoda_krut_nizky', 'neshoda_krut_vysoky',
 )
+DEVIATION_LABELS = {
+    'neshoda_cistota': 'insufficient cleanliness',
+    'neshoda_krut_nizky': 'torsional strength low',
+    'neshoda_krut_vysoky': 'torsional strength high',
+    'neshoda_ohyb_nizky': 'bending angle low',
+    'neshoda_tvrdost_povrchu_nizka': 'surface hardness low',
+    'neshoda_tvrdost_povrchu_vysoka': 'surface hardness high',
+    'neshoda_tvrdost_jadra_nizka': 'core hardness low',
+    'neshoda_tvrdost_jadra_vysoka': 'core hardness high',
+    'neshoda_vrstva': 'nonconforming case depth',
+    'neshoda_krivost': 'deflection out of tolerance',
+    'neshoda_pomichane_vruty': 'mixed screws',
+    'neshoda_chyba_v_procesu': 'process error',
+    'neshoda_jine': 'other',
+}
 
 
 def build_spx_certificate_rows(kamion):
@@ -82,3 +99,31 @@ def build_spx_certificate_rows(kamion):
     if errors:
         raise ServiceValidationError('Certifikát 3.1 nelze vytvořit:\n' + '\n'.join(errors))
     return rows
+
+
+def build_spx_certificate_deviations(rows):
+    """Seskupí aktuální QS odchylky všech beden zahrnutých do certifikátu."""
+    orders_by_reason = defaultdict(set)
+    crates_by_reason = defaultdict(set)
+    reasons = KontrolaBedny.NESHODA_FIELDS
+    for row in rows:
+        for crate in row['bedny']:
+            control = getattr(crate, 'kontrola', None)
+            if not control or control.uvolneni != UvolneniKontrolyChoice.UVOLNENO_S_ODCHYLKOU:
+                continue
+            order_number = (crate.vyrobni_zakazka or '').strip()
+            for reason in reasons:
+                if getattr(control, reason):
+                    if order_number:
+                        orders_by_reason[reason].add(order_number)
+                    else:
+                        crates_by_reason[reason].add(crate.cislo_bedny)
+
+    return [
+        {
+            'label': DEVIATION_LABELS[reason],
+            'orders': sorted(orders_by_reason[reason]),
+            'crates': sorted(crates_by_reason[reason]),
+        }
+        for reason in reasons if reason in orders_by_reason or reason in crates_by_reason
+    ]

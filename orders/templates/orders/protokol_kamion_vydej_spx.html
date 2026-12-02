@@ -141,6 +141,12 @@
             padding: 0;
         }
 
+        .deviation-notice {
+            font-size: 8pt;
+            font-weight: normal;
+            break-inside: avoid;
+        }
+
         .footer {
             background-color: #ffd300;
             margin-top: 2mm;
@@ -299,6 +305,17 @@
 <p style="font-weight: bold; font-size: 8pt; text-align: center;">
     We hereby confirm that the parts listed above have been tested and the test results are in accordance with the order requirements.
 </p>
+{% if certificate_deviations %}
+<ul class="deviation-notice">
+    {% for deviation in certificate_deviations %}
+    <li><strong>{{ deviation.label }}</strong> for the {% if deviation.orders %}orders <strong>{{ deviation.orders|join:", " }}</strong>{% if deviation.crates %} and {% endif %}{% endif %}{% if deviation.crates %}crates <strong>{{ deviation.crates|join:", " }}</strong>{% endif %}</li>
+    {% endfor %}
+</ul>
+<p class="deviation-notice">
+    The release of the specified batches with the deviations listed above was accepted by the customer under special authorisation.
+    This authorisation applies exclusively to the specified batches and does not constitute a permanent amendment to the technical specification.
+</p>
+{% endif %}
 
 <hr>
 

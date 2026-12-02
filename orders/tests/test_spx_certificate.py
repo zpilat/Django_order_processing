@@ -13,7 +13,7 @@ from orders.admin import KamionAdmin
 from orders.choices import KamionChoice, TypZkouskyChoice, UvolneniKontrolyChoice
 from orders.models import Bedna, Kamion, KontrolaBedny, MereniBedny, Zakazka
 from orders.services.exceptions import ServiceValidationError
-from orders.services.spx_certificate_service import build_spx_certificate_rows
+from orders.services.spx_certificate_service import DEVIATION_LABELS, build_spx_certificate_rows
 from orders.tests.test_kontrola_bedny import KontrolaBednyTestBase
 
 
@@ -238,6 +238,69 @@ class SpxCertificateTests(KontrolaBednyTestBase):
         self.assertEqual(self.order.tvrdost_povrchu, 'LEGACY_VALUE')
         self.assertEqual(self.order.history.count(), history_count)
 
+    def test_pdf_lists_qs_deviations_by_reason_for_all_included_crates(self):
+        """PDF seskupí důvody napříč výdejem a zachová identifikaci beden."""
+        self.bedna.vyrobni_zakazka = '000123456'
+        self.bedna.save(update_fields=['vyrobni_zakazka'])
+        self.control.uvolneni = UvolneniKontrolyChoice.UVOLNENO_S_ODCHYLKOU
+        self.control.neshoda_tvrdost_povrchu_vysoka = True
+        self.control.neshoda_krut_vysoky = True
+        self.control.save()
+
+        duplicate, duplicate_control = self.add_crate()
+        duplicate.vyrobni_zakazka = self.bedna.vyrobni_zakazka
+        duplicate.save(update_fields=['vyrobni_zakazka'])
+        duplicate_control.uvolneni = UvolneniKontrolyChoice.UVOLNENO_S_ODCHYLKOU
+        duplicate_control.neshoda_tvrdost_povrchu_vysoka = True
+        duplicate_control.save()
+
+        _, released_control = self.add_crate()
+        released_control.neshoda_krivost = True
+        released_control.save()
+        fourth, fourth_control = self.add_crate(measured=False)
+        fourth_control.uvolneni = UvolneniKontrolyChoice.UVOLNENO_S_ODCHYLKOU
+        fourth_control.neshoda_tvrdost_povrchu_vysoka = True
+        fourth_control.save()
+
+        other_order = self.make_unshipped_order()
+        other_order.kamion_vydej = self.truck
+        other_order.save(update_fields=['kamion_vydej'])
+        other_crate, other_control = self.add_crate(order=other_order)
+        other_crate.vyrobni_zakazka = '987654321'
+        other_crate.save(update_fields=['vyrobni_zakazka'])
+        other_control.uvolneni = UvolneniKontrolyChoice.UVOLNENO_S_ODCHYLKOU
+        other_control.neshoda_tvrdost_povrchu_vysoka = True
+        other_control.save()
+
+        atypical, atypical_control = self.add_crate(measured=False)
+        Bedna.objects.filter(pk=atypical.pk).update(atypicky_prubeh=True)
+        atypical_control.uvolneni = UvolneniKontrolyChoice.UVOLNENO_S_ODCHYLKOU
+        atypical_control.neshoda_tvrdost_jadra_nizka = True
+        atypical_control.save()
+
+        self.client.force_login(self.user)
+        with patch('orders.views.HTML') as renderer:
+            renderer.return_value.write_pdf.return_value = b'%PDF-test'
+            self.assertEqual(self.client.get(self.url).status_code, 200)
+        html = renderer.call_args.kwargs['string']
+        notices = html[html.index('We hereby confirm that the parts listed above'):].split('<hr>', 1)[0]
+        self.assertIn(
+            '<li><strong>surface hardness high</strong> for the orders '
+            f'<strong>000123456, 987654321</strong> and crates <strong>{fourth.cislo_bedny}</strong></li>',
+            notices,
+        )
+        self.assertIn('<li><strong>torsional strength high</strong> for the orders <strong>000123456</strong></li>', notices)
+        self.assertNotIn('deflection out of tolerance', notices)
+        self.assertNotIn('core hardness low', notices)
+        approval = 'was accepted by the customer under special authorisation.'
+        self.assertEqual(notices.count(approval), 1)
+        self.assertEqual(notices.count('does not constitute a permanent amendment to the technical specification.'), 1)
+        self.assertGreater(notices.index(approval), notices.index('</ul>'))
+
+    def test_every_deviation_reason_has_an_english_certificate_label(self):
+        """Přidání dalšího důvodu vyžaduje doplnění překladu certifikátu."""
+        self.assertCountEqual(DEVIATION_LABELS, KontrolaBedny.NESHODA_FIELDS)
+
     def test_action_redirects_only_with_valid_measurements(self):
         """Akce otevře PDF a při chybě zůstane v adminu s vysvětlením."""
         response, messages = self.action()
@@ -344,11 +407,13 @@ class SpxCertificateTests(KontrolaBednyTestBase):
         """PDF je dostupné po přihlášení s oprávněním prohlížet kamiony."""
         self.assertEqual(self.client.get(self.url).status_code, 302)
         self.client.force_login(self.user)
-        with patch('orders.views.HTML.write_pdf', return_value=b'%PDF-test') as renderer:
+        with patch('orders.views.HTML') as renderer:
+            renderer.return_value.write_pdf.return_value = b'%PDF-test'
             response = self.client.get(self.url)
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response['Content-Type'], 'application/pdf')
             self.assertEqual(response.content, b'%PDF-test')
-            renderer.assert_called_once()
+            renderer.return_value.write_pdf.assert_called_once()
+            self.assertNotIn('class="deviation-notice"', renderer.call_args.kwargs['string'])
         self.user.user_permissions.clear()
         self.assertEqual(self.client.get(self.url).status_code, 403)
