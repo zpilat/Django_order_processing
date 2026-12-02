@@ -1,0 +1,139 @@
+{% load l10n %}
+<style>
+    .field-get_struktura_kamionu > div > .flex-container { flex-direction: column; align-items: flex-start; }
+    .field-get_struktura_kamionu .flex-container > label { width: auto; min-width: 0; padding: 0 0 8px; }
+    .field-get_struktura_kamionu .flex-container > .readonly { box-sizing: border-box; width: 100%; }
+    @media (min-width: 1440px) {
+        .kamion-structure { width: min(100%, 50vw); }
+    }
+    .kamion-structure__totals {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+        gap: 8px;
+        margin: 0 0 12px;
+        padding: 0;
+    }
+    .kamion-structure__total {
+        padding: 9px 11px;
+        border: 1px solid var(--hairline-color);
+        border-radius: 4px;
+        background: var(--darkened-bg);
+    }
+    .kamion-structure__total dt, .kamion-structure__table th {
+        color: var(--body-quiet-color);
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+    }
+    .kamion-structure__total dd { margin: 3px 0 0; font-size: 15px; font-weight: 700; }
+    .kamion-structure__details > summary {
+        padding: 8px 11px;
+        border: 1px solid var(--hairline-color);
+        border-radius: 4px;
+        color: var(--link-fg);
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .kamion-structure__details > summary:hover { background: var(--darkened-bg); }
+    .kamion-structure__order {
+        margin-top: 12px;
+        border: 1px solid var(--hairline-color);
+        border-radius: 4px;
+    }
+    .kamion-structure__order-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 16px;
+        padding: 9px 11px;
+        border-bottom: 1px solid var(--hairline-color);
+        background: var(--darkened-bg);
+        border-radius: 4px 4px 0 0;
+    }
+    .kamion-structure__order-header h3 { margin: 0; padding: 0; font-size: 14px; }
+    .kamion-structure__meta, .kamion-structure__customer-box, .kamion-structure__empty { color: var(--body-quiet-color); }
+    .kamion-structure__meta { overflow-wrap: anywhere; }
+    .kamion-structure__dimensions { white-space: nowrap; }
+    .kamion-structure__customer-box { font-size: 11px; font-weight: normal; }
+    .kamion-structure__table-scroll { overflow-x: auto; }
+    .kamion-structure__table { width: 100%; min-width: 39rem; table-layout: fixed; border-collapse: collapse; }
+    .kamion-structure__box-column { width: 9rem; }
+    .kamion-structure__weight-column { width: 4.75rem; }
+    .kamion-structure__position-column { width: 4.5rem; }
+    .kamion-structure__table th, .kamion-structure__table td {
+        padding: 4px 10px;
+        border-bottom: 1px solid var(--hairline-color);
+        text-align: left;
+        vertical-align: middle;
+        overflow-wrap: anywhere;
+    }
+    .kamion-structure__table th { background: var(--darkened-bg); }
+    .kamion-structure__table tbody tr:last-child td { border-bottom: 0; }
+    .kamion-structure__table .kamion-structure__weight { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .kamion-structure__table .kamion-structure__empty { padding: 4px 11px; }
+</style>
+
+<div class="kamion-structure">
+    <dl class="kamion-structure__totals">
+        <div class="kamion-structure__total"><dt>Zakázky</dt><dd>{{ groups|length }}</dd></div>
+        <div class="kamion-structure__total"><dt>Bedny</dt><dd>{{ total_bedny }}</dd></div>
+        <div class="kamion-structure__total"><dt>Netto</dt><dd>{{ netto|floatformat:"-1" }} kg</dd></div>
+        <div class="kamion-structure__total"><dt>Brutto</dt><dd>{{ brutto|floatformat:"-1" }} kg</dd></div>
+    </dl>
+
+    <details class="kamion-structure__details">
+        <summary>Zakázky a bedny</summary>
+        {% for group in groups %}
+            {% with zakazka=group.zakazka %}
+                <section class="kamion-structure__order">
+                    <div class="kamion-structure__order-header">
+                        <h3 id="kamion-structure-order-{{ zakazka.pk|unlocalize }}">
+                            <a href="{{ zakazka.get_admin_url }}">{{ zakazka.artikl }}</a>
+                        </h3>
+                        <span class="kamion-structure__meta"><span class="kamion-structure__dimensions">Ø {{ zakazka.prumer|floatformat:"-1" }} × {{ zakazka.delka|floatformat:"-1" }}</span>{% if zakazka.popis %} · {{ zakazka.popis }}{% endif %}</span>
+                        <span class="kamion-structure__meta">Předpis {{ zakazka.predpis.nazev|default:"–" }}</span>
+                        <span class="kamion-structure__meta">Bedny {{ group.bedny|length }}</span>
+                    </div>
+                    <div class="kamion-structure__table-scroll" role="region" tabindex="0" aria-labelledby="kamion-structure-order-{{ zakazka.pk|unlocalize }}">
+                        <table class="kamion-structure__table">
+                            <colgroup>
+                                <col class="kamion-structure__box-column">
+                                <col class="kamion-structure__weight-column" span="2">
+                                <col span="3">
+                                <col class="kamion-structure__position-column">
+                            </colgroup>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Číslo bedny</th>
+                                    <th scope="col" class="kamion-structure__weight">Netto (kg)</th>
+                                    <th scope="col" class="kamion-structure__weight">Tára (kg)</th>
+                                    <th scope="col">FA / Bestell-Nr.</th>
+                                    <th scope="col">Šarže</th>
+                                    <th scope="col">Stav</th>
+                                    <th scope="col">Pozice</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for bedna in group.bedny %}
+                                    <tr>
+                                        <td>
+                                            <strong><a href="{{ bedna.get_admin_url }}">#{{ bedna.cislo_bedny|unlocalize }}{% if bedna.behalter_nr %} <span class="kamion-structure__customer-box">(#{{ bedna.behalter_nr }})</span>{% endif %}</a></strong>
+                                        </td>
+                                        <td class="kamion-structure__weight">{{ bedna.hmotnost|floatformat:"-1"|default:"–" }}</td>
+                                        <td class="kamion-structure__weight">{{ bedna.tara|floatformat:"-1"|default:"–" }}</td>
+                                        <td>{{ bedna.vyrobni_zakazka|default:"–" }}</td>
+                                        <td>{{ bedna.sarze|default:"–" }}</td>
+                                        <td>{{ bedna.get_stav_bedny_display }}</td>
+                                        <td>{{ bedna.pozice.kod|default:"–" }}</td>
+                                    </tr>
+                                {% empty %}
+                                    <tr><td class="kamion-structure__empty" colspan="7">Žádné bedny</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            {% endwith %}
+        {% endfor %}
+    </details>
+</div>

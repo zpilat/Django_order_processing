@@ -97,10 +97,11 @@ class KamionAdminTests(AdminBase):
         )
         boxes = [Bedna.objects.create(
             zakazka=original_order, hmotnost=1, tara=1, mnozstvi=1,
+            behalter_nr=customer_number,
             stav_bedny=StavBednyChoice.K_EXPEDICI,
             rovnat=RovnaniChoice.ROVNA, tryskat=TryskaniChoice.CISTA,
             zinkovat=ZinkovaniChoice.NEZINKOVAT,
-        ) for _ in range(3)]
+        ) for customer_number in ('0062', '', '')]
         departure = Kamion.objects.create(
             zakaznik=self.zakaznik, datum=date.today(), prijem_vydej=KamionChoice.VYDEJ,
         )
@@ -111,13 +112,39 @@ class KamionAdminTests(AdminBase):
 
         self.assertEqual(original_order.oddelene_zakazky.count(), 2)
         incoming_html = str(self.admin.get_struktura_kamionu(self.kamion))
-        self.assertIn('1 zakázek / 3 beden', incoming_html)
+        self.assertInHTML('<summary>Zakázky a bedny</summary>', incoming_html)
+        self.assertInHTML('<dt>Zakázky</dt><dd>1</dd>', incoming_html)
+        self.assertInHTML('<dt>Bedny</dt><dd>3</dd>', incoming_html)
+        self.assertInHTML('<dt>Netto</dt><dd>3 kg</dd>', incoming_html)
+        self.assertInHTML('<dt>Brutto</dt><dd>6 kg</dd>', incoming_html)
         self.assertEqual(incoming_html.count(original_order.get_admin_url()), 1)
         for box in boxes:
             self.assertIn(box.get_admin_url(), incoming_html)
 
+        self.client.force_login(self.user)
+        change_page = self.client.get(reverse('admin:orders_kamion_change', args=[self.kamion.pk]))
+        self.assertContains(change_page, '<details class="kamion-structure__details">')
+        order_description = (
+            '<span class="kamion-structure__meta">'
+            '<span class="kamion-structure__dimensions">Ø 10 × 50</span> · Test zakázka</span>'
+        )
+        self.assertContains(change_page, order_description, html=True)
+        self.assertInHTML(
+            f'<a href="{boxes[0].get_admin_url()}">#{boxes[0].cislo_bedny} '
+            '<span class="kamion-structure__customer-box">(#0062)</span></a>',
+            incoming_html,
+        )
+        self.assertInHTML(
+            f'<a href="{boxes[1].get_admin_url()}">#{boxes[1].cislo_bedny}</a>',
+            incoming_html,
+        )
+
         outgoing_html = str(self.admin.get_struktura_kamionu(departure))
-        self.assertIn('1 zakázek / 2 beden', outgoing_html)
+        self.assertInHTML(order_description, outgoing_html)
+        self.assertInHTML('<dt>Zakázky</dt><dd>1</dd>', outgoing_html)
+        self.assertInHTML('<dt>Bedny</dt><dd>2</dd>', outgoing_html)
+        self.assertInHTML('<dt>Netto</dt><dd>2 kg</dd>', outgoing_html)
+        self.assertInHTML('<dt>Brutto</dt><dd>4 kg</dd>', outgoing_html)
         self.assertEqual(outgoing_html.count(original_order.get_admin_url()), 1)
         self.assertIn(boxes[0].get_admin_url(), outgoing_html)
         self.assertIn(boxes[2].get_admin_url(), outgoing_html)

@@ -39,7 +39,7 @@ Podle toho se mění dostupné akce.
 
 - U příjmu se pracuje s inline zakázkami příjmu.
 - Přehled výdejových zakázek zobrazuje mimo jiné předpis, typ hlavy, celozávit (VG), průběh (Vorgang+), prioritu a odběratele. Sloupce jsou jen ke čtení.
-- V detailu je možné zobrazit strukturu kamionu (zakázky + bedny).
+- **Struktura kamionu** ukazuje počet původních zakázek, počet beden a celkovou hmotnost netto a brutto. Kliknutím na **Zakázky a bedny** rozbalíte tabulky beden seskupené podle původních zakázek. V záhlaví zakázky je za rozměrem její popis. Číslo bedny zákazníka je v závorce hned za interním číslem. Kliknutím na artikl nebo číslo bedny otevřete příslušný detail.
 
 ## 5. Filtry v KamionAdmin
 

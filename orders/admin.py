@@ -1693,87 +1693,16 @@ class KamionAdmin(HistoryViewOnlyAdmin):
                 }
             puvodni_zakazky[puvodni_zakazka.pk]['bedny'].extend(zakazka.bedny.all())
 
-        def fmt_decimal(value):
-            if value is None:
-                return '–'
-            formatted = format(value, 'f').rstrip('0').rstrip('.')
-            return formatted or '0'
+        groups = list(puvodni_zakazky.values())
+        for group in groups:
+            group['bedny'].sort(key=lambda bedna: (bedna.cislo_bedny, bedna.pk))
 
-        order_blocks = []
-        total_bedny = 0
-        for group in puvodni_zakazky.values():
-            zakazka = group['zakazka']
-            bedny = sorted(group['bedny'], key=lambda bedna: (bedna.cislo_bedny, bedna.pk))
-            total_bedny += len(bedny)
-            if bedny:
-                bedny_list = format_html_join(
-                    '',
-                    '<li><a href="{0}">#{1}{2}</a> · hmotnost: {3} kg · tára: {4} kg{5}{6} · stav: {7}{8}</li>',
-                    (
-                        (
-                            bedna.get_admin_url(),
-                            bedna.cislo_bedny,
-                            f' (#{bedna.behalter_nr})' if bedna.behalter_nr else '',
-                            fmt_decimal(bedna.hmotnost),
-                            fmt_decimal(bedna.tara),
-                            f' · FA / Bestell-Nr.: {bedna.vyrobni_zakazka}' if bedna.vyrobni_zakazka else '',
-                            f' · šarže: {bedna.sarze}' if bedna.sarze else '',
-                            bedna.get_stav_bedny_display(),
-                            f' · pozice: {bedna.pozice.kod}' if bedna.pozice else ''
-                        )
-                        for bedna in bedny
-                    )
-                )
-            else:
-                bedny_list = format_html('<li><em>Žádné bedny</em></li>')
-
-            order_blocks.append(
-                format_html(
-                    '<li>'
-                    '<div class="kamion-structure__order-header">'
-                    '<strong><a href="{0}">{1}</a></strong>'
-                    '<span class="kamion-structure__order-meta"> · Ø {2} × {3} · předpis: {4} · bedny: {5}</span>'
-                    '</div>'
-                    '<ul class="kamion-structure__boxes">{6}</ul>'
-                    '</li>',
-                    zakazka.get_admin_url(),
-                    zakazka.artikl,
-                    fmt_decimal(zakazka.prumer),
-                    fmt_decimal(zakazka.delka),
-                    zakazka.predpis.nazev if zakazka.predpis else '–',
-                    len(bedny),
-                    bedny_list,
-                )
-            )
-
-        orders_html = format_html(
-            '<ul class="kamion-structure__orders">{}</ul>',
-            format_html_join('', '{}', ((block,) for block in order_blocks))
-        )
-        summary = _('Zobrazit strukturu kamionu ({orders} zakázek / {boxes} beden / {netto} kg netto / {brutto} kg brutto)').format(
-            orders=len(puvodni_zakazky),
-            boxes=total_bedny,
-            netto=fmt_decimal(obj.celkova_hmotnost_netto),
-            brutto=fmt_decimal(obj.celkova_hmotnost_brutto),
-        )
-
-        return format_html(
-            '<details class="kamion-structure">'
-            '<summary>{0}</summary>'
-            '<div class="kamion-structure__content">'
-            '<style>'
-            '.kamion-structure__content ul{{margin:0;padding-left:1.2em;}}'
-            '.kamion-structure__order-header{{margin:0.25em 0;}}'
-            '.kamion-structure__orders>li{{margin-bottom:0.75em;}}'
-            '.kamion-structure__boxes{{margin-top:0.3em;}}'
-            '.kamion-structure__boxes li{{margin-bottom:0.2em;}}'
-            '</style>'
-            '{1}'
-            '</div>'
-            '</details>',
-            summary,
-            orders_html,
-        )
+        return mark_safe(render_to_string('admin/orders/kamion/_structure.html', {
+            'groups': groups,
+            'total_bedny': sum(len(group['bedny']) for group in groups),
+            'netto': obj.celkova_hmotnost_netto,
+            'brutto': obj.celkova_hmotnost_brutto,
+        }))
     
     def get_actions(self, request):
         """
