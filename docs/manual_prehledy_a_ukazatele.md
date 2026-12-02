@@ -68,7 +68,11 @@ Přehled nevyřazuje bedny podle příznaků **Pozastaveno** nebo **Fakturovat**
 
 Označení **Po exspiraci** znamená stáří příjmu podle uvedeného pravidla; samo nepotvrzuje technologickou nezpůsobilost výrobku.
 
-Na stránce **Přehled beden k navezení** (`/bedny/k-navezeni/`) je nad tabulkou mřížka **Navezené bedny podle pozic**. Každá pozice A–J má vlastní sloupec, kde jsou potvrzeně navezené bedny jako obdélníky s číslem. Sloupce bez beden ve stavu Navezeno mají popisek **Prázdná**. Na úzké obrazovce lze mřížkou posouvat do stran. Přehled se obnovuje každou minutu.
+Na stránce **Přehled beden k navezení** (`/bedny/k-navezeni/`) je nad tabulkou karta **Obsazenost pozic**. Každá pozice A–J má vlastní sloupec s čísly beden a celkovým počtem beden ve stavech **Navezeno** a **K navezení**. Žluté obdélníky označují potvrzeně navezené bedny, světle modré s přerušovaným okrajem bedny k navezení. Prázdná pozice má počet **0**.
+
+Navezené bedny jsou ve sloupci nahoře, seřazené podle čísla. Pod nimi jsou bedny k navezení podle aktuálního rozmístění a pořadí zakázek ve spodní tabulce **Bedny k navezení**. Změna pořadí uvnitř pozice se proto projeví také v horní kartě. Stejné barevné rozlišení stavů se používá při výběru pozic v administraci.
+
+Karta má stejnou responzivní šířku jako ostatní části přehledu. Sloupce pozic si rovnoměrně dělí dostupné místo; pokud se nevejdou, lze mřížkou posouvat do stran. Přehled se automaticky obnovuje každých 60 sekund. Po přesunu šipkou se horní karta i spodní tabulka obnoví společně přes HTMX bez načtení celé stránky; vlastní JavaScript pro synchronizaci není potřeba.
 
 Tabulka **Bedny k navezení** obsahuje pouze bedny K navezení, seskupené podle pozice a zakázky. Zobrazuje také prázdné pozice. Pořadí zakázek a příznak následné práce slouží organizaci navezení; nejsou výrobním stavem ani prioritou zakázky. Při tisku jsou části „nyní“ a následné zakázky oddělené.
 
@@ -319,7 +323,7 @@ Opětovně vytištěné PDF stejného záznamu se proto může lišit od dříve
 | Obrazovka | Nastavené obnovení |
 | --- | --- |
 | Přehled beden | Automaticky přibližně každých 10 minut. |
-| Přehled beden k navezení | Automaticky přibližně každých 60 sekund. |
+| Přehled beden k navezení | Automaticky přibližně každých 60 sekund; po přesunu šipkou se ihned obnoví tabulka i obsazenost pozic přes HTMX. |
 | Přehled kontrolorů | Automaticky přibližně každých 60 sekund; při obnovení se znovu určí posledních 30 dní. |
 | Přehled kamionů, výroby, časů nakládání a vykládání, Historie výroby, Využití roštů dle zákazníků, Historie rovnání a jejich uvedené měsíční detaily | Automaticky přibližně každých 60 minut. |
 | Seznam beden | Kontrola změn beden přibližně každých 30 sekund; nejde o stejný časovač jako v souhrnných dashboardech. |

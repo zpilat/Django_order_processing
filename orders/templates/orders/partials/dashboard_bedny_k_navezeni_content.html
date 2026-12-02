@@ -12,7 +12,11 @@
   </div>
 </div>
 
-{% include "orders/partials/pozice_beden.html" %}
+<div class="row justify-content-center">
+  <div class="col-xxl-5 col-xl-6 col-lg-8 col-md-10 col-sm-12 pozice-beden-dashboard">
+    {% include "orders/partials/pozice_beden.html" with zobrazit_obsazenost=True %}
+  </div>
+</div>
 
 <div class="row flex-nowrap justify-content-center overflow-auto">
   <div id="knavezeni-dashboard" class="col-xxl-5 col-xl-6 col-lg-8 col-md-10 col-sm-12 mb-4">
@@ -63,7 +67,8 @@
                           <!-- Zobrazit pouze pro ladění aktuálního pořadí v pozici -->
                           <!--<span class="text-muted">{{ zakazka_group.poradi|default:0 }}</span>-->
                           {% if group.pozice != pozice_kody|first or zg_index > 0 %}
-                            <form method="post" action="{% url 'dashboard_bedny_k_navezeni' %}">
+                            <form method="post" action="{% url 'dashboard_bedny_k_navezeni' %}"
+                              hx-post="{% url 'dashboard_bedny_k_navezeni' %}" hx-target="#dashboard-content" hx-swap="innerHTML">
                               {% csrf_token %}
                               <input type="hidden" name="pozice_id" value="{{ zakazka_group.pozice_id }}" />
                               <input type="hidden" name="zakazka_id" value="{{ zakazka_group.zakazka.id }}" />
@@ -73,7 +78,8 @@
                             </form>
                           {% endif %}
                           {% if group.pozice != pozice_kody|last or not zg_last %}
-                            <form method="post" action="{% url 'dashboard_bedny_k_navezeni' %}">
+                            <form method="post" action="{% url 'dashboard_bedny_k_navezeni' %}"
+                              hx-post="{% url 'dashboard_bedny_k_navezeni' %}" hx-target="#dashboard-content" hx-swap="innerHTML">
                               {% csrf_token %}
                               <input type="hidden" name="pozice_id" value="{{ zakazka_group.pozice_id }}" />
                               <input type="hidden" name="zakazka_id" value="{{ zakazka_group.zakazka.id }}" />

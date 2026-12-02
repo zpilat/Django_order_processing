@@ -3050,7 +3050,7 @@ class BednyKNavezeniViewTests(ViewsTestBase):
 		self.assertEqual(len(a_group["zakazky_group"]), 1)
 		self.assertEqual(len(a_group["zakazky_group"][0]["bedny"]), 2)
 
-	def test_position_map_shows_only_delivered_crates_on_page_and_refresh(self):
+	def test_position_map_and_plan_on_page_and_refresh(self):
 		self.b_eur_pr.pozice = Pozice.objects.create(kod="J", kapacita=10)
 		for bedna in (self.b_nav1, self.b_nav2, self.b_eur_pr):
 			bedna.stav_bedny = StavBednyChoice.NAVEZENO
@@ -3058,6 +3058,7 @@ class BednyKNavezeniViewTests(ViewsTestBase):
 
 		expected = {kod: [] for kod in "ABCDEFGHIJ"}
 		expected["A"] = [self.b_nav1.cislo_bedny, self.b_nav2.cislo_bedny]
+		expected["B"] = [self.b_nav3.cislo_bedny]
 		expected["J"] = [self.b_eur_pr.cislo_bedny]
 		url = reverse("dashboard_bedny_k_navezeni")
 		for headers in ({}, {"HTTP_HX_REQUEST": "true"}):
@@ -3069,9 +3070,56 @@ class BednyKNavezeniViewTests(ViewsTestBase):
 				}
 				self.assertEqual(list(position_map.items()), list(expected.items()))
 				self.assertContains(response, 'class="pozice-beden-bedna"', count=3)
-				self.assertContains(response, f'<li class="pozice-beden-bedna">{self.b_nav1.cislo_bedny}</li>')
-				self.assertNotContains(response, 'class="pozice-beden-legenda"')
-				self.assertContains(response, f'<td>{self.b_nav3.cislo_bedny}</td>')
+				self.assertContains(response, f'<li class="pozice-beden-bedna" title="Navezeno">{self.b_nav1.cislo_bedny}</li>')
+				self.assertContains(response, 'class="pozice-beden-legenda"')
+				self.assertContains(response, f'<li class="pozice-beden-bedna pozice-beden-k-navezeni" title="K navezení">{self.b_nav3.cislo_bedny}</li>')
+				self.assertContains(response, '<p class="pozice-beden-pocet">Počet: 2</p>', count=1, html=True)
+
+	def test_htmx_move_refreshes_position_map_and_table_together(self):
+		self.b_vydej.stav_bedny = StavBednyChoice.NAVEZENO
+		self.b_vydej.pozice = self.poz_a
+		self.b_vydej.save()
+		url = reverse("dashboard_bedny_k_navezeni")
+		self.client.get(url)  # Inicializuje pořadí zakázek.
+
+		for source, move, expected_a, expected_b in (
+			(self.poz_a, "down", [self.b_vydej], [self.b_nav1, self.b_nav2, self.b_nav3]),
+			(self.poz_b, "up", [self.b_vydej, self.b_nav1, self.b_nav2], [self.b_nav3]),
+		):
+			with self.subTest(source=source.kod, move=move):
+				response = self.client.post(url, {
+					"pozice_id": source.id,
+					"zakazka_id": self.zak_eur.id,
+					"move": move,
+				}, HTTP_HX_REQUEST="true", follow=True)
+				self.assertEqual(response.status_code, 200)
+				self.assertTemplateUsed(response, "orders/partials/dashboard_bedny_k_navezeni_content.html")
+				self.assertTemplateNotUsed(response, "orders/base.html")
+				self.assertEqual(list(get_messages(response.wsgi_request)), [])
+				for code, expected in (("A", expected_a), ("B", expected_b)):
+					self.assertEqual(
+						[crate["cislo"] for crate in response.context["bedny_podle_pozice"][code]],
+						[bedna.cislo_bedny for bedna in expected],
+					)
+				self.assertFalse(response.context["bedny_podle_pozice"]["A"][0]["k_navezeni"])
+				self.assertContains(response, f'hx-post="{url}" hx-target="#dashboard-content"')
+
+	def test_position_map_follows_order_within_position(self):
+		self.b_nav3.pozice = self.poz_a
+		self.b_nav3.save()
+		url = reverse("dashboard_bedny_k_navezeni")
+		self.client.get(url)
+
+		response = self.client.post(url, {
+			"pozice_id": self.poz_a.id,
+			"zakazka_id": self.zak_abc.id,
+			"move": "up",
+		}, HTTP_HX_REQUEST="true", follow=True)
+
+		self.assertEqual(
+			[crate["cislo"] for crate in response.context["bedny_podle_pozice"]["A"]],
+			[self.b_nav3.cislo_bedny, self.b_nav1.cislo_bedny, self.b_nav2.cislo_bedny],
+		)
 
 	def test_groups_include_empty_positions_without_bedny(self):
 		Bedna.objects.filter(pk__in=[self.b_nav1.pk, self.b_nav2.pk, self.b_nav3.pk]).update(

@@ -155,6 +155,12 @@ Při výběru pozic v akci **Změna stavu bedny na K_NAVEZENI** zobrazuje mří�
 je celkový počet beden v obou stavech. Žluté obdélníky označují bedny
 **Navezeno**, světle modré s přerušovaným okrajem bedny **K navezení**.
 
+Stejné rozlišení stavů a součet beden nabízí karta **Obsazenost pozic** v
+[Přehledu beden k navezení](manual_prehledy_a_ukazatele.md#3-seznam-beden-a-přehled-k-navezení)
+pro pozice A–J. Bedny k navezení v ní odpovídají aktuálnímu rozmístění a pořadí
+ve spodní tabulce. Přesuny šipkami obnoví obě části přehledu přes HTMX bez
+načtení celé stránky.
+
 Při potvrzení akce **Změna stavu bedny na K_NAVEZENI** musí řádky formuláře
 přesně odpovídat původně vybraným bednám, bez vynechaných nebo opakovaných čísel.
 Po zamčení se znovu ověří celý výběr, stav **Přijato** a pozastavení. Pokud

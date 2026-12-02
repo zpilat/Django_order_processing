@@ -4364,7 +4364,8 @@ def _split_bedny_k_navezeni_groups_by_nasledne(groups):
 def dashboard_bedny_k_navezeni_view(request):
     """
     Zobrazí všechny bedny se stavem K_NAVEZENI, seskupené podle pozice a zakázky.
-    Nad tabulkou zobrazí bedny ve stavu NAVEZENO v pozicích A–J.
+    Nad tabulkou zobrazí obsazenost pozic A–J včetně beden k navezení
+    podle aktuálního rozmístění a pořadí ve spodní tabulce.
 
     Sloupce: artikl, číslo bedny, rozměr (průměr x délka), popis, poznámka.
     Seskupeno podle pozice (kód pozice), setříděno podle pozice a čísla bedny.
@@ -4586,7 +4587,8 @@ def dashboard_bedny_k_navezeni_view(request):
                             PoziceZakazkaOrder.objects.filter(pk=pk).update(poradi=pos)
                         pos += 1
 
-            messages.success(request, "Pořadí bylo upraveno.")
+            if not request.htmx:
+                messages.success(request, "Pořadí bylo upraveno.")
             logger.info(
                 f"Uživatel {request.user} upravil pořadí zakázek v přehledu beden k navezení."
             )
@@ -4595,9 +4597,19 @@ def dashboard_bedny_k_navezeni_view(request):
         # I při neplatném POSTu přesměruj zpět (PRG), ať se neodesílá formulář znovu po refreshi
         return redirect('dashboard_bedny_k_navezeni')
     
+    groups = _get_bedny_k_navezeni_groups()
+    bedny_podle_pozice = get_bedny_podle_pozice()
+    for group in groups:
+        if group['pozice'] in bedny_podle_pozice:
+            bedny_podle_pozice[group['pozice']].extend(
+                {'cislo': bedna.cislo_bedny, 'k_navezeni': True}
+                for zakazka_group in group['zakazky_group']
+                for bedna in zakazka_group['bedny']
+            )
+
     context = {
-        'groups': _get_bedny_k_navezeni_groups(),
-        'bedny_podle_pozice': get_bedny_podle_pozice(),
+        'groups': groups,
+        'bedny_podle_pozice': bedny_podle_pozice,
         'db_table': 'bedny_k_navezeni',
         'current_time': timezone.now(),
         'pozice_kody': pozice_kody,

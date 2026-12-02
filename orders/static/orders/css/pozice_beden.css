@@ -58,6 +58,15 @@
   font-weight: 700;
 }
 
+.pozice-beden-dashboard .pozice-beden {
+  width: 100%;
+}
+
+.pozice-beden-dashboard .pozice-beden-mrizka {
+  width: 100%;
+  grid-auto-columns: minmax(calc(6ch + .75rem + 4px), 1fr);
+}
+
 .pozice-beden-sloupec {
   padding: 0 .25rem .25rem;
   text-align: center;
