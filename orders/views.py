@@ -2506,36 +2506,57 @@ def _vyroba_prostoj_kroky(start_day, end_day, device_codes):
             predchozi_krok = prvni_krok
 
 
-def _build_vyroba_weekly_chart(weekly_rows):
-    """Připraví společné měřítko pro obě pece z hodnot týdenní tabulky."""
-    rows = [row for row in weekly_rows if row['elapsed_days']]
-    if not rows:
-        return None
+def _build_vyroba_history_chart(rows, *, weekly=False):
+    """Připraví společné měřítko pro obě pece z hodnot zobrazené tabulky."""
+    if weekly:
+        samples = [
+            (row['label'], f"Týden {row['label']} ({row['date_range']})", row['avg'])
+            for row in rows if row['elapsed_days']
+        ]
+        chart = {
+            'id': 'vyroba-tydny-chart',
+            'title': 'Průměrný denní výkon pecí',
+            'description': 'Průměrný počet kilogramů za den po uplynulých týdnech.',
+            'empty_message': 'Pro graf zatím nejsou žádné uplynulé týdny.',
+            'x_label': 'Týden',
+            'unit': 'kg/den',
+        }
+    else:
+        samples = [(row['label'][:5], row['label'], row) for row in rows]
+        chart = {
+            'id': 'vyroba-dny-chart',
+            'title': 'Denní produkce pecí',
+            'description': 'Hmotnost zpracovaná jednotlivými pecemi po dnech.',
+            'empty_message': 'Pro graf zatím nejsou žádné uplynulé dny.',
+            'x_label': 'Den',
+            'unit': 'kg',
+        }
 
-    maximum = max(max(row['avg']['xl1'], row['avg']['xl2']) for row in rows)
+    maximum = max((max(values['xl1'], values['xl2']) for _, _, values in samples), default=0)
     target_step = max(1, (maximum + 3) // 4)
     magnitude = 10 ** (len(str(target_step)) - 1)
     tick_step = next(factor * magnitude for factor in (1, 2, 5, 10) if factor * magnitude >= target_step)
-    last_index = len(rows) - 1
+    last_index = len(samples) - 1
     label_step = max(1, (last_index + 9) // 10)
     baseline_y, tick_height = 232, 50
     points = []
-    for index, row in enumerate(rows):
-        avg = row['avg']
+    unit = chart['unit']
+    for index, (label, tooltip_label, values) in enumerate(samples):
         x = 70 + (630 * index / last_index if last_index else 315)
         points.append({
             'x': f'{x:.2f}',
-            'xl1_y': f"{baseline_y - tick_height * avg['xl1'] / tick_step:.2f}",
-            'xl2_y': f"{baseline_y - tick_height * avg['xl2'] / tick_step:.2f}",
-            'label': row['label'],
+            'xl1_y': f"{baseline_y - tick_height * values['xl1'] / tick_step:.2f}",
+            'xl2_y': f"{baseline_y - tick_height * values['xl2'] / tick_step:.2f}",
+            'label': label,
             'show_label': index == last_index or (index % label_step == 0 and index <= last_index - label_step),
             'tooltip': (
-                f"Týden {row['label']} ({row['date_range']}) · "
-                f"XL1 {avg['xl1_display']} kg/den · XL2 {avg['xl2_display']} kg/den"
+                f"{tooltip_label} · "
+                f"XL1 {values['xl1_display']} {unit} · XL2 {values['xl2_display']} {unit}"
             ),
         })
 
     return {
+        **chart,
         'points': points,
         'xl1_line': ' '.join(f"{point['x']},{point['xl1_y']}" for point in points),
         'xl2_line': ' '.join(f"{point['x']},{point['xl2_y']}" for point in points),
@@ -2953,6 +2974,7 @@ def _build_vyroba_historie_context(
             'month': selected_month,
             'label': month_labels[selected_month - 1],
             'rows': day_rows,
+            'chart': _build_vyroba_history_chart(day_rows),
         }
 
     return {
@@ -2964,7 +2986,7 @@ def _build_vyroba_historie_context(
             'yearly': yearly,
             'monthly_rows': monthly_rows,
             'weekly_rows': weekly_rows,
-            'weekly_chart': _build_vyroba_weekly_chart(weekly_rows) if include_weekly else None,
+            'weekly_chart': _build_vyroba_history_chart(weekly_rows, weekly=True) if include_weekly else None,
             'month_detail': month_detail,
         },
         'db_table': 'dashboard_vyroba_historie',

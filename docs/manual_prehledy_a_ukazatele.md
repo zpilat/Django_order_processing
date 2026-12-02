@@ -227,6 +227,8 @@ Po otevření se nejdřív zobrazí roční a měsíční tabulka. Týdenní př
 
 Spojnicový graf nad týdenní tabulkou porovnává průměrný denní výkon pecí TQF XL1 a TQF XL2 v kg/den. Zobrazuje jen týdny, které už začaly, a hodnoty používá přímo z tabulky. Po najetí na bod uvidíte hodnoty obou pecí za daný týden.
 
+V denním detailu měsíce graf nad tabulkou zobrazuje skutečnou denní produkci obou pecí v kg za jednotlivé dny. Po najetí na bod uvidíte datum a hodnoty obou pecí. V aktuálním měsíci graf končí dneškem.
+
 Na mobilu hlavní přehled i měsíční detail využívají celou dostupnou šířku. Pokud se všechny sloupce nevejdou, posouvejte konkrétní tabulku vodorovně uvnitř její karty. Záhlaví a ovládací prvky se přizpůsobují šířce obrazovky.
 
 | Ukazatel | Výpočet a výklad |

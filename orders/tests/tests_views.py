@@ -6001,6 +6001,11 @@ class VyrobaDashboardContextTests(TestCase):
 		self.assertEqual(row_by_label["05.01.2026"]["prostoj_avg"]["xl1_display"], "0,8")
 		self.assertEqual(row_by_label["05.01.2026"]["prostoj_avg"]["total_display"], "0,8")
 
+		chart = month_detail["chart"]
+		self.assertEqual(chart["unit"], "kg")
+		self.assertEqual([point["label"] for point in chart["points"]], [label[:5] for label in labels])
+		self.assertEqual(chart["points"][4]["tooltip"], "05.01.2026 · XL1 600 kg · XL2 0 kg")
+
 	def test_vyroba_historie_weeks_start_on_monday_and_week_one_contains_jan_first(self):
 		ctx = _build_vyroba_historie_context(
 			year_value=2026, today_value=date(2026, 1, 10), include_summary=False, include_weekly=True,
@@ -6151,9 +6156,18 @@ class VyrobaHistorieViewTests(ViewsTestBase):
 		self.assertTemplateUsed(resp, "orders/dashboard_vyroba_zakaznici_vyuziti.html")
 
 	def test_historie_mesic_view_renders_detail_page(self):
-		resp = self.client.get(reverse("dashboard_vyroba_historie_mesic"), {"rok": timezone.localdate().year, "mesic": 1})
-		self.assertEqual(resp.status_code, 200)
-		self.assertTemplateUsed(resp, "orders/dashboard_vyroba_historie_mesic.html")
+		url = reverse("dashboard_vyroba_historie_mesic")
+		params = {"rok": timezone.localdate().year, "mesic": 1}
+		for headers, template in (
+			({}, "orders/dashboard_vyroba_historie_mesic.html"),
+			({"HX-Request": "true"}, "orders/partials/dashboard_vyroba_historie_mesic_content.html"),
+		):
+			with self.subTest(headers=headers):
+				resp = self.client.get(url, params, headers=headers)
+				self.assertTemplateUsed(resp, template)
+				self.assertContains(resp, 'id="vyroba-dny-chart-title"', count=1)
+				self.assertContains(resp, '<polyline ', count=2)
+				self.assertNotContains(resp, 'stroke-dasharray')
 
 	def test_historie_mesic_view_redirects_without_month(self):
 		resp = self.client.get(reverse("dashboard_vyroba_historie_mesic"), {"rok": timezone.localdate().year})
