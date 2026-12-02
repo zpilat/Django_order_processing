@@ -3460,9 +3460,6 @@ def _build_vyroba_dashboard_context(date_value=None):
 
         return first_use_qs.aggregate(total=Sum('bedna__hmotnost')).get('total') or 0
 
-    def _calc_daily_total_kg(target_day):
-        return _first_use_sarzekrokbedna_qs(target_day, device_codes).aggregate(total=Sum('bedna__hmotnost')).get('total') or 0
-
     def _device_stats(code: list[str]):
         dqs = qs.filter(zarizeni__kod_zarizeni__in=code)
         total = dqs.count()
@@ -3578,18 +3575,26 @@ def _build_vyroba_dashboard_context(date_value=None):
             row.append(None)
         customer_rows.append(row)
 
+    history_start = date_value - timedelta(days=13)
+    daily_totals = dict(
+        _first_use_sarzekrokbedna_range_qs(history_start, date_value, device_codes)
+        .order_by()
+        .values_list('krok__datum')
+        .annotate(total_kg=Sum('bedna__hmotnost'))
+    )
+    selected_day_total = daily_totals.get(date_value, 0)
     dashboard['vcerejsi_produkce_vrutu'] = {
-        'total_kg': _kg_to_int(_calc_daily_total_kg(date_value)),
-        'total_kg_display': _format_kg(_calc_daily_total_kg(date_value)),
+        'total_kg': _kg_to_int(selected_day_total),
+        'total_kg_display': _format_kg(selected_day_total),
         'customer_rows': customer_rows,
     }
 
     # Historie produkce vrutů (posledních 14 dní), pouze první použití bedny
     day_labels = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"]
     history_rows = []
-    for back in range(13, -1, -1):
-        day = date_value - timedelta(days=back)
-        daily_kg_int = _kg_to_int(_calc_daily_total_kg(day))
+    for offset in range(14):
+        day = history_start + timedelta(days=offset)
+        daily_kg_int = _kg_to_int(daily_totals.get(day, 0))
         history_rows.append({
             'date': day,
             'den_label': f"{day_labels[day.weekday()]} {day.strftime('%d.%m.%Y')}",

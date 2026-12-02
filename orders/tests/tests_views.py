@@ -5719,7 +5719,7 @@ class VyrobaDashboardContextTests(TestCase):
 
 	def test_vcerejsi_produkce_vrutu_counts_only_first_use_and_by_customer(self):
 		target_day = date(2026, 3, 3)
-		prev_day = target_day - timedelta(days=1)
+		prev_day = target_day - timedelta(days=14)
 
 		bedna_repeat = self._create_bedna(self.z_eur, 1000)
 		bedna_eur_new = self._create_bedna(self.z_eur, 1200)
@@ -5770,19 +5770,23 @@ class VyrobaDashboardContextTests(TestCase):
 			operator="op",
 			program="p",
 		)
+		SarzeKrokBedna.objects.create(krok=krok_day_xl2, bedna=bedna_repeat, patro=1)
 		SarzeKrokBedna.objects.create(krok=krok_day_xl2, bedna=bedna_spx_new, patro=1)
 
 		ctx = _build_vyroba_dashboard_context(date_value=target_day)
 		prod = ctx["vyroba_dashboard"]["vcerejsi_produkce_vrutu"]
+		history = ctx["vyroba_dashboard"]["historie_produkce_vrutu"]["rows"]
 
-		self.assertEqual(prod["total_kg"], 1900)
+		self.assertEqual(prod["total_kg"], 2900)
+		self.assertEqual(prod["total_kg_display"], "2 900")
+		self.assertEqual([row["daily_kg"] for row in history], [0] * 13 + [2900])
 		customer_values = {
 			item["name"]: item["kg"]
 			for row in prod["customer_rows"]
 			for item in row
 			if item
 		}
-		self.assertEqual(customer_values.get("EUR"), 1200)
+		self.assertEqual(customer_values.get("EUR"), 2200)
 		self.assertEqual(customer_values.get("SPX"), 700)
 
 	def test_vyroba_dashboard_shift_counts_use_six_to_eighteen_boundaries(self):
