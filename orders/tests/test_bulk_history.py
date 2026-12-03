@@ -3,6 +3,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.http import HttpResponse
+from django_htmx.middleware import HtmxMiddleware
 
 from orders import actions
 from orders.choices import StavBednyChoice, ZinkovaniChoice, STAV_BEDNY_ROZPRACOVANOST
@@ -277,9 +278,10 @@ class BulkPositionHistoryTests(BulkHistoryAssertions, ActionsBase):
         PoziceZakazkaOrder.objects.create(pozice=source, zakazka=self.zakazka, poradi=1)
         PoziceZakazkaOrder.objects.create(pozice=target, zakazka=self.zakazka, poradi=1)
         before = self.history_before(bedny)
-        response = dashboard_bedny_k_navezeni_view(self.get_request('post', {
+        request = self.get_request('post', {
             'pozice_id': source.pk, 'zakazka_id': self.zakazka.pk, 'move': direction,
-        }))
+        })
+        response = HtmxMiddleware(dashboard_bedny_k_navezeni_view)(request)
         self.assertEqual(response.status_code, 302)
         self.assertFalse(PoziceZakazkaOrder.objects.filter(pozice=source, zakazka=self.zakazka).exists())
         self.assertEqual(PoziceZakazkaOrder.objects.filter(pozice=target, zakazka=self.zakazka).count(), 1)

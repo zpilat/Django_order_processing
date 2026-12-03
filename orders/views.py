@@ -75,8 +75,10 @@ from .services.stav_bedny_service import (
     vyhodnotit_stavy_pri_zkontrolovani,
 )
 from .services.dashboard_bedny_service import build_bedny_visual_summary
+from .services.mapa_vyroby_service import build_mapa_vyroby
 from .services.pozice_beden_service import get_bedny_podle_pozice
 from .services.mereni_bedny_service import (
+    bedna_ma_ulozene_mereni,
     pozadavek_zkousky, rozsah_mereni_zakaznika, mereni_snapshot, kontrola_snapshot, ulozit_mereni_zkousky,
     omezeni_uvolneni_prohybem,
 )
@@ -185,9 +187,7 @@ def _build_kontrola_prehled_context(user, selected_filter='vse'):
                 .order_by('-history_date', '-history_id')
                 .values('history_date')[:1]
             ),
-            kontrola_zapocata=Exists(
-                MereniBedny.objects.filter(kontrola__bedna_id=OuterRef('pk'))
-            ),
+            kontrola_zapocata=bedna_ma_ulozene_mereni(),
         )
     )
     can_view_box_controls = _can_view_kontrola_bedny(user)
@@ -472,6 +472,22 @@ def pracoviste_prehled_view(request):
         'orders/pracoviste_prehled.html',
         _build_pracoviste_prehled_context(),
     )
+
+
+@login_required
+@permission_required(('orders.view_bedna', 'orders.view_sarzekrok', 'orders.view_sarzekrokbedna'), raise_exception=True)
+@require_http_methods(['GET', 'HEAD'])
+@never_cache
+def mapa_vyroby_view(request):
+    current_time = timezone.now()
+    context = {
+        **build_mapa_vyroby(current_time),
+        'current_time': current_time,
+        'db_table': 'mapa_vyroby',
+    }
+    if request.htmx:
+        return render(request, 'orders/partials/mapa_vyroby_content.html', context)
+    return render(request, 'orders/mapa_vyroby.html', context)
 
 
 @login_required

@@ -1,5 +1,17 @@
 {% load i18n admin_sections %}
 
+{% if not show_changelinks and perms.orders.view_bedna and perms.orders.view_sarzekrok and perms.orders.view_sarzekrokbedna %}
+  <div class="app-prehledy module">
+    <table>
+      <tbody>
+        <tr class="model-dashboard">
+          <th scope="row"><a href="{% url 'mapa_vyroby' %}" target="_blank" rel="noopener">Mapa výroby</a></th>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+
 {% if app_list %}
   {% for app in app_list %}
     {% if app.app_label != 'orders' %}
@@ -173,6 +185,13 @@
       </tr>
     </thead>
     <tbody>
+      {% if show_changelinks and perms.orders.view_bedna and perms.orders.view_sarzekrok and perms.orders.view_sarzekrokbedna %}
+        <tr class="model-dashboard">
+          <th scope="row"><a href="{% url 'mapa_vyroby' %}" target="_blank" rel="noopener">Mapa výroby</a></th>
+          <td></td>
+          <td></td>
+        </tr>
+      {% endif %}
       {% if perms.orders.view_sarze %}
         <tr class="model-dashboard">
           <th scope="row">

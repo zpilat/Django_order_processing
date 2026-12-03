@@ -146,7 +146,7 @@ Hromadná akce **Změna stavu bedny na Zkontrolováno** již není dostupná. De
 
 Ve stavech **K expedici a Expedováno** jsou kontrola i naměřené hodnoty pouze pro čtení, a to i se zvláštním oprávněním pro expedované bedny. Pro opravu vraťte bednu K expedici na Zkontrolováno; u expedované bedny nejprve vraťte zakázku z expedice a poté bednu na Zkontrolováno. Podrobnosti jsou v [manuálu kontroly beden](manual_kontrola_beden.md).
 
-### 4.3 Omezení pro K_NAVEZENI / NAVEZENO
+### 4.3 Omezení pro K_NAVEZENI a NAVEZENO
 
 Pro stavy `K_NAVEZENI` a `NAVEZENO` musí být vyplněna `pozice`.
 

@@ -1,0 +1,344 @@
+.mapa-vyroby {
+  --mapa-modra: #214290;
+  --mapa-text: #14283f;
+  --mapa-tlumena: #50627a;
+  --mapa-okraj: #cbd6e5;
+  --mapa-podklad: #eef3f8;
+  --mapa-odstup-skupin: .45rem;
+  --mapa-odsazeni-mistnosti: .8rem;
+  padding: clamp(.55rem, 1.5vw, 1.5rem);
+  color: var(--mapa-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.mapa-hlavicka {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem 1rem;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 1.1rem;
+}
+
+.mapa-hlavicka h1 {
+  margin: 0;
+  color: var(--mapa-modra);
+  font-size: clamp(1.6rem, 2.8vw, 2.35rem);
+  font-weight: 750;
+}
+
+.mapa-hlavicka span,
+.mapa-tlumene {
+  color: var(--mapa-tlumena);
+  font-size: .75rem;
+}
+
+.mapa-pudorys {
+  --mapa-sirka-leveho-sloupce: min(50%, calc(
+    var(--mapa-pocet-skupin-kontroly) * 7.75rem
+    + (var(--mapa-pocet-skupin-kontroly) - 1) * var(--mapa-odstup-skupin)
+    + 2 * var(--mapa-odsazeni-mistnosti) + 2px
+  ));
+  display: grid;
+  grid-template-columns: var(--mapa-sirka-leveho-sloupce) minmax(0, 1fr);
+  grid-template-areas:
+    "horni horni"
+    "levy plan"
+    "levy hala"
+    "levy dokonceni";
+  gap: .85rem;
+  align-items: start;
+}
+
+.mapa-horni-blok {
+  grid-area: horni;
+  display: grid;
+  grid-template-columns: var(--mapa-sirka-leveho-sloupce) minmax(0, 1fr);
+  grid-template-areas: "kontrola prijem";
+  gap: .85rem;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.mapa-kontrola { grid-area: kontrola; }
+.mapa-prijem { grid-area: prijem; }
+.mapa-plan { grid-area: plan; }
+.mapa-hala { grid-area: hala; }
+.mapa-dokonceni { grid-area: dokonceni; }
+
+.mapa-levy-blok {
+  grid-area: levy;
+  display: grid;
+  gap: .85rem;
+  min-width: 0;
+}
+
+.mapa-dalsi-pracoviste { margin-top: .85rem; }
+
+.mapa-zona {
+  min-width: 0;
+  padding: .8rem;
+  background: #fff;
+  border: 1px solid var(--mapa-okraj);
+  border-radius: .6rem;
+}
+
+.mapa-zona h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .25rem .65rem;
+  margin: 0 0 .65rem;
+  color: var(--mapa-modra);
+  font-size: 1rem;
+  font-weight: 750;
+}
+
+.mapa-zona h2 span {
+  color: var(--mapa-tlumena);
+  font-size: .75rem;
+}
+
+.mapa-plan { border-style: dashed; }
+.mapa-zinkovna { background: #f8fafc; border-style: dashed; }
+.mapa-plan, .mapa-hala-obsah { container-type: inline-size; }
+
+.mapa-zona-s-mistnostmi {
+  padding: 0;
+  overflow: hidden;
+  border-color: #aabed6;
+}
+
+.mapa-zona-s-mistnostmi > h2 {
+  margin: 0;
+  padding: .65rem .8rem;
+  border-bottom: 1px solid var(--mapa-okraj);
+  background: #edf3fa;
+}
+
+.mapa-podzony {
+  display: grid;
+}
+
+.mapa-podzony-vedle-sebe {
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(7rem, 1fr));
+}
+
+.mapa-podzona,
+.mapa-hala-obsah {
+  min-width: 0;
+  padding: .65rem var(--mapa-odsazeni-mistnosti);
+}
+
+.mapa-podzona + .mapa-podzona {
+  border-top: 1px solid var(--mapa-okraj);
+}
+
+.mapa-podzony-vedle-sebe .mapa-podzona + .mapa-podzona {
+  border-top: 0;
+  border-inline-start: 1px solid var(--mapa-okraj);
+}
+
+.mapa-podzona h3 {
+  margin: 0 0 .4rem;
+  color: var(--mapa-text);
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.mapa-skupiny,
+.mapa-stroje {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--mapa-odstup-skupin);
+}
+
+.mapa-kontrola .mapa-skupiny,
+.mapa-expedice .mapa-skupiny,
+.mapa-zkontrolovano .mapa-skupiny {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mapa-skupina {
+  flex: 1 1 7rem;
+  min-width: 0;
+  padding: .4rem;
+  background: var(--mapa-podklad);
+  border: 1px solid #e1e9f2;
+  border-radius: .35rem;
+}
+
+.mapa-skupina-nadpis {
+  display: flex;
+  justify-content: space-between;
+  gap: .25rem;
+  overflow-wrap: anywhere;
+  color: var(--mapa-text);
+  font-size: .79rem;
+}
+
+.mapa-skupina-nadpis span { color: var(--mapa-tlumena); }
+
+.mapa-skupina .mapa-bedny { margin-top: .35rem; }
+
+.mapa-pozice {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(4.5rem, 1fr);
+  gap: .4rem;
+  overflow-x: auto;
+  padding-bottom: .15rem;
+}
+
+.mapa-bedny {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .2rem .3rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.mapa-bedny a {
+  display: block;
+  padding: .1rem .22rem;
+  color: var(--mapa-modra);
+  border: 1px solid #d5dfeb;
+  border-radius: .3rem;
+  background: #fff;
+  text-decoration: none;
+  font-family: var(--bs-font-monospace);
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+.mapa-bedny a:hover { border-color: var(--mapa-modra); }
+.mapa-bedny a span { display: block; }
+
+@container (min-width: 76rem) {
+  .mapa-pozice {
+    grid-auto-columns: minmax(7.3rem, 1fr);
+    gap: .3rem;
+  }
+
+  .mapa-pozice .mapa-skupina { padding-inline: .15rem; }
+
+  .mapa-pozice .mapa-bedny {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .2rem;
+  }
+
+  .mapa-pozice .mapa-bedny a {
+    padding-inline: 0;
+    font-size: .75rem;
+    text-align: center;
+  }
+}
+
+.mapa-mezititulek {
+  margin: .85rem 0 .35rem;
+  font-size: .85rem;
+  font-weight: 750;
+}
+
+.mapa-hala-obsah > .mapa-mezititulek:first-child { margin-top: 0; }
+.mapa-hala-obsah > .mapa-stroje { align-items: start; }
+
+.mapa-stroj {
+  flex: 1 1 7.3rem;
+  min-width: 0;
+  padding: .5rem;
+  border: 1px solid var(--mapa-okraj);
+  border-radius: .4rem;
+  background: #fff;
+}
+
+.mapa-hala-obsah > .mapa-stroje > .mapa-stroj:not(.mapa-odkladaci-stoly) {
+  display: flex;
+  flex-direction: column;
+  height: 9rem;
+}
+
+.mapa-hala-obsah .mapa-stroj-obsah {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.mapa-stroje-horni { margin-bottom: .45rem; }
+.mapa-odkladaci-stoly { flex-basis: 100%; }
+
+.mapa-nakladani {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+}
+
+.mapa-stroj-obsazeny {
+  background: #f7faff;
+  border-color: #aabed6;
+  border-top: 3px solid var(--mapa-modra);
+}
+
+.mapa-stroj h4 {
+  margin: 0 0 .2rem;
+  font-size: .85rem;
+  font-weight: 750;
+}
+
+.mapa-sarze {
+  margin: .35rem 0 0;
+  padding: .32rem .4rem;
+  border-radius: .3rem;
+  background: var(--mapa-podklad);
+  font-size: .76rem;
+  overflow-wrap: anywhere;
+}
+
+.mapa-sarze summary {
+  cursor: pointer;
+  color: var(--mapa-modra);
+  font-weight: 700;
+}
+
+.mapa-sarze summary span { color: var(--mapa-tlumena); font-weight: 500; }
+.mapa-sarze-obsah { padding-top: .35rem; }
+.mapa-sarze-obsah p { margin: 0 0 .3rem; }
+.mapa-mimo-db { padding-left: 1.1rem; margin: .35rem 0; }
+.mapa-sarze-na-stolech {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  align-items: start;
+}
+
+@container (min-width: 56rem) {
+  .mapa-stroje-horni,
+  .mapa-stroje-dolni {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+
+  .mapa-odkladaci-stoly { grid-column: 1 / 6; }
+  .mapa-odkladaci-stoly + .mapa-stroj { grid-column: 6; }
+}
+
+@media (max-width: 56rem) {
+  .mapa-pudorys {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "horni" "levy" "plan" "hala" "dokonceni";
+  }
+
+  .mapa-horni-blok {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "prijem" "kontrola";
+  }
+}
+
+@media (max-width: 36rem) {
+  .mapa-podzony-vedle-sebe { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mapa-podzony-vedle-sebe > .mapa-podzona:first-child { grid-column: 1 / -1; }
+  .mapa-podzony-vedle-sebe > .mapa-podzona + .mapa-podzona { border-top: 1px solid var(--mapa-okraj); }
+  .mapa-podzony-vedle-sebe > .mapa-podzona:nth-child(2) { border-inline-start: 0; }
+}

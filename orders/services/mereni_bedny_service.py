@@ -2,11 +2,17 @@ import hashlib
 import json
 from dataclasses import dataclass
 
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from orders.choices import TypZkouskyChoice, UvolneniKontrolyChoice
 from orders.models import KontrolaBedny, MereniBedny
 from orders.quality_card_labels import minimum_samples_labels, minimum_values_labels
+
+
+def bedna_ma_ulozene_mereni():
+    """Příznak alespoň jednoho měření pro queryset beden."""
+    return Exists(MereniBedny.objects.filter(kontrola__bedna_id=OuterRef('pk')))
 
 
 @dataclass(frozen=True)

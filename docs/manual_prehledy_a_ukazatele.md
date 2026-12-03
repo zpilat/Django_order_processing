@@ -8,6 +8,7 @@ Návod vysvětluje, co jednotlivé přehledy počítají, ke kterému okamžiku 
 | --- | --- | --- |
 | Přehled beden | Současné výrobní a technologické stavy beden | Co je právě ve skladu a co potřebuje dokončit. |
 | Seznam beden | Současné bedny odpovídající filtrům | Které konkrétní bedny tvoří vybranou část skladu. |
+| Mapa výroby | Pozice a současné stavy beden, zahájené kroky šarží | Ve které části provozu hledat bednu nebo šarži. |
 | Komplet v Zakázkách | Současné výrobní stavy beden dané zakázky | Zda jsou její bedny K expedici nebo už Expedováno. |
 | Přehled kamionů – příjem a výdej | Datum kamionu, současné přiřazení zakázek a fakturovatelné bedny | Hmotnost příjmů a výdejů za měsíc a rok. |
 | Přehled kamionů – Zpracováno | Historie vstupů bedny do skupiny Zkontrolováno / K expedici | Hmotnost při zaznamenaném přechodu a jeho měsíc. |
@@ -284,6 +285,64 @@ Podíly se odvozují z evidovaných procent řádků beden, nikoli z jejich kg. 
 
 ## 10. Provozní fronty, pracoviště a neshody
 
+### Mapa výroby
+
+Otevřete **PŘEHLEDY → Mapa výroby** (`/mapa-vyroby/`). V administraci je odkaz **Mapa výroby** nahoře v levém panelu a na hlavní stránce pod **Přehledy pracovišť**. Čísla beden přebírají barvy zákazníků ze seznamu beden a odkazují na detail. Mapa zobrazuje evidované pozice a pracoviště. Ostatní plochy odvozuje ze stavů beden.
+
+#### Zařazení beden
+
+Mapa zahrnuje skladové bedny od **Přijato** po **K expedici**. Pro zařazení každé bedny použije první odpovídající řádek této tabulky.
+
+| Blok na mapě | Podmínka zobrazení |
+| --- | --- |
+| **Zinkovna** pod Halou 3 | Zinkování **V zinkovně**. |
+| **Hala 1 → Kontrola → Pozastaveno** | Bedna má příznak **Pozastaveno**. |
+| **Hala 6 → Příjem** | Výrobní stav **Přijato**. Bedny jsou seskupené podle zákazníka příjmového kamionu. |
+| **K navezení** | Výrobní stav **K navezení**. Písmeno A–J nebo jiný evidovaný kód je plánovaná pozice. |
+| **Hala 2 → Navezeno** | Výrobní stav **Navezeno**. Písmeno označuje potvrzenou pozici. Bedna bez přiřazené pozice je ve sloupci **Bez pozice**. To platí i pro K navezení. |
+| **Hala 3 → K expedici** | Výrobní stav **K expedici**. Bedny jsou seskupené podle zákazníka příjmového kamionu. Samotné označení K expedici provádí uživatel stávající akcí. |
+| **Hala 2 → pracoviště nebo Odkládací stoly** | Výrobní stav **Ve zpracování**. Bedna je v obsahu zobrazené šarže, případně je samostatně na **Odkládacích stolech**, pokud ji žádná zobrazená karta šarže neobsahuje. |
+| **Hala 5 → Rovnání → Koulení / Rovná se** | Rovnání je ve stavu **Koulení** nebo **Rovná se**. |
+| **Hala 1 → Kontrola – probíhá** | Výrobní stav **Zakaleno** a alespoň jedno uložené jednotlivé měření libovolného typu, včetně nulové hodnoty. Je to stejné pravidlo jako pro rozkontrolovanou bednu v **Přehledu kontroly**. Samotný záznam výstupní kontroly bez měření patří mezi dosud nerozkontrolované. |
+| **Hala 5 → Tryskání → K tryskání** | Tryskání **Špinavá**. Při současné potřebě tryskání a rovnání má přednost tryskání. Po dokončení rozpracovaného rovnání se špinavá bedna vrátí do této fronty, pokud ji podle předchozích pravidel neurčuje jiná zóna. |
+| **Hala 1 → Atypické bedny** | Příznak **Atypický průběh**, výrobní stav **Zkontrolováno** a kontrola dosud bez rozhodnutí **Uvolněno** nebo **Uvolněno QS s odchylkou**. Patří sem i bedny s počáteční **Neshodou bez důvodu**. Po uvolnění se bedna řídí pravidly další operace. |
+| **Hala 1 → Neshoda – mimo křivost** | Uvolnění výstupní kontroly **Neshoda** s jiným důvodem než samotnou **Křivostí**, případně bez vyplněného důvodu. |
+| **Hala 5 → K rovnání** | Rovnání **Křivá**. Čekající bedny mají vlastní místnost mezi **Rovnáním** a **Tryskáním**. |
+| **Hala 1 → Zpracování – ke kontrole** | Výrobní stav **Zakaleno** bez uloženého jednotlivého měření, pokud bednu nezařadil některý z předchozích řádků. |
+| **Hala 3 → Zkontrolováno** | Ostatní bedny ve výrobním stavu **Zkontrolováno**. Rozdělení do skupin je uvedeno níže. |
+
+Do skupin **Hotové operace**, **Čeká jen na zinkování** a **Kontrola po zinkování** může vstoupit bedna s rovnáním **Rovná** nebo **Vyrovnaná**, tryskáním **Čistá** nebo **Otryskaná** a bez uložené **Neshody** či měření čekajícího na potvrzení kontroly. U atypického průběhu se vyžaduje také uvolnění **Uvolněno** nebo **Uvolněno QS s odchylkou** a hodnocení **OK** u čistoty i uložení.
+
+| Skupina v místnosti Zkontrolováno | Podmínka zobrazení |
+| --- | --- |
+| **Hotové operace** | Podmínky výše jsou splněné a zinkování je **Nezinkovat** nebo **Uvolněno**. |
+| **Čeká jen na zinkování** | Podmínky výše jsou splněné a zinkování je **Zinkovat**. |
+| **Kontrola po zinkování** | Podmínky výše jsou splněné a zinkování je **Pozinkováno**. Bedna je po návratu a čeká na uvolnění. |
+| **K dořešení** | Bedna v místnosti **Zkontrolováno**, které chybí některá z podmínek výše. Příkladem je nevyplněný technologický stav nebo kontrola čekající na potvrzení změněných měření. |
+
+Skupiny **Atypické bedny**, **Pozastaveno**, **Čeká jen na zinkování**, **Kontrola po zinkování** a **K dořešení** se zobrazují při alespoň jedné bedně. **Příjem** a **K expedici** zobrazují jen zákazníky s bednami v dané skupině. Zákazníci v expedici jsou pod sebou a jejich bedny vedle sebe. **Hala 1**, **Hala 3** a **Zinkovna** jsou ve společném sloupci. V **Kontrole** jsou pod sebou **Zpracování – ke kontrole**, **Kontrola – probíhá**, **Neshoda – mimo křivost**, případně **Atypické bedny** a **Pozastaveno**. Bedny každé skupiny se řadí vedle sebe podle dostupné šířky. V **K navezení** a **Navezeno** jsou dvě bedny vedle sebe na široké obrazovce, pokud se současně vejdou sloupce A–J.
+
+#### Zařazení šarží
+
+Mapa vychází z kroků šarží, u nichž je evidovaný začátek nejpozději v okamžiku obnovení mapy. Šarže ve stavu **Ukončená** nebo **Zrušená** jsou z výběru vyřazené. Uvedené pracoviště je evidovaný údaj o kroku.
+
+| Blok na mapě | Podmínka zobrazení |
+| --- | --- |
+| **Hala 2 → Nakládání 1–6** | Otevřený krok na zařízení typu **Nakládání**. Konkrétní místo 1–6 určuje číslo nakládacího pracoviště na šarži. |
+| **Hala 2 → Pracoviště** | Otevřený krok přiřazený k některému ze zakreslených zařízení. Karta uvádí číslo šarže, číslo kroku a jeho obsah podle pravidel níže. |
+| **Další pracoviště** | Otevřený krok přiřazený k pracovišti mimo zakreslená místa nebo nakládání bez přiřazeného čísla 1–6. |
+| **Hala 2 → Odkládací stoly** | Šarže má zahájený a ukončený krok, ale nemá žádný otevřený krok s aktuálním obsahem. Karta uvádí poslední evidované pracoviště pod popiskem **Naposledy** a obsah posledního zahájeného kroku. Prázdné šarže, šarže typu **Železo** a šarže s alespoň jednou expedovanou bednou kdekoli v deníku se z této skupiny vynechávají. Karta se zobrazí, pokud má poslední krok alespoň jednu bednu ve zpracování nebo položku mimo databázi. |
+
+Pracoviště s otevřenou šarží je zvýrazněné. Karty nakládání a obou řad pracovišť mají stejnou výšku. Delší obsah lze posouvat uvnitř karty. Na odkládacích stolech se karty řadí do stejně širokých sloupců včetně neúplného posledního řádku.
+
+Otevřený krok má prázdné pole **Konec**. Nejnovější zahájený krok bez konce se zobrazí i při prázdném obsahu. U shodných položek při přesunu rozhoduje novější zahájený krok podle pořadí kroku. Shoda se určuje podle bedny, patra a podílu patra, u položek mimo databázi také podle zapsaných údajů. Starší otevřený krok se zobrazuje, pokud mu po tomto přiřazení zůstala alespoň jedna položka. Při částečném přesunu tak může být jedna šarže na více pracovištích.
+
+V kartě šarže se jednou zobrazí číslo každé bedny zařazené podle tabulky do **Haly 2 → pracoviště nebo Odkládací stoly**. Po přechodu na kontrolu nebo do jiné zóny se číslo zobrazí v této zóně. Položky mimo databázi mají uvedené číslo nebo popis a patro. Bedna zařazená do zpracování, která není v obsahu žádné zobrazené šarže, se na **Odkládacích stolech** zobrazí samostatně.
+
+Mapa se obnovuje přibližně každých 60 sekund a zachovává rozbalení šarží i posun v pozicích a kartách pracovišť. Přístup vyžaduje oprávnění k zobrazení beden, kroků šarží a jejich deníku. [Role a oprávnění](manual_role_a_opravneni.md#4-oprávnění-pro-výrobu-a-šarže).
+
+### Ostatní provozní přehledy
+
 | Přehled | Co znamená položka a její přítomnost |
 | --- | --- |
 | Nakládání (`/provozni-prehledy/`) | Otevřené nakládání na číslech pracovišť 1–6. Počet řádků nebo pater roštu nemusí odpovídat počtu různých beden. |
@@ -323,6 +382,7 @@ Opětovně vytištěné PDF stejného záznamu se proto může lišit od dříve
 | Obrazovka | Nastavené obnovení |
 | --- | --- |
 | Přehled beden | Automaticky přibližně každých 10 minut. |
+| Mapa výroby | Automaticky přibližně každých 60 sekund. |
 | Přehled beden k navezení | Automaticky přibližně každých 60 sekund; po přesunu šipkou se ihned obnoví tabulka i obsazenost pozic přes HTMX. |
 | Přehled kontrolorů | Automaticky přibližně každých 60 sekund; při obnovení se znovu určí posledních 30 dní. |
 | Přehled kamionů, výroby, časů nakládání a vykládání, Historie výroby, Využití roštů dle zákazníků, Historie rovnání a jejich uvedené měsíční detaily | Automaticky přibližně každých 60 minut. |

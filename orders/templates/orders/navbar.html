@@ -107,6 +107,13 @@
                         PŘEHLEDY
                     </button>
                     <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
+                        {% if perms.orders.view_bedna and perms.orders.view_sarzekrok and perms.orders.view_sarzekrokbedna %}
+                            <li>
+                                <a class="dropdown-item small{% if db_table == 'mapa_vyroby' %} active{% endif %}"
+                                   {% if db_table == 'mapa_vyroby' %}aria-current="page"{% endif %}
+                                   href="{% url 'mapa_vyroby' %}">Mapa výroby</a>
+                            </li>
+                        {% endif %}
                         <li>
                             <a class="dropdown-item small{% if db_table == 'dashboard_bedny' %} active{% endif %}"
                             {% if db_table == 'dashboard_bedny' %}aria-current="page"{% endif %}

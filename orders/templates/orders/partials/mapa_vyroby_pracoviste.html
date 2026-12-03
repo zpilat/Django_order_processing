@@ -1,0 +1,12 @@
+{% for stroj in pracoviste %}
+  <section class="mapa-stroj{% if stroj.sarze %} mapa-stroj-obsazeny{% endif %}">
+    <h4>{{ stroj.nazev }}</h4>
+    <div id="mapa-stroj-{{ stroj.id }}" class="mapa-stroj-obsah" data-mapa-scroll>
+      {% for karta in stroj.sarze %}
+        {% include "orders/partials/mapa_vyroby_sarze.html" with karta=karta rozbalit=True only %}
+      {% empty %}
+        <span class="mapa-tlumene">Bez otevřené šarže</span>
+      {% endfor %}
+    </div>
+  </section>
+{% endfor %}

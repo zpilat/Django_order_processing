@@ -1,0 +1,20 @@
+{% with krok=karta.krok %}
+  <details id="mapa-krok-{{ krok.pk }}" class="mapa-sarze"{% if rozbalit %} open{% endif %}>
+    <summary>Šarže {{ krok.sarze }} <span>krok {{ krok.poradi }}</span></summary>
+    <div class="mapa-sarze-obsah">
+      {% if zobrazit_posledni_pracoviste %}
+        <p>Naposledy: {{ krok.zarizeni }}</p>
+      {% endif %}
+      {% include "orders/partials/mapa_vyroby_bedny.html" with bedny=karta.bedny only %}
+      {% if karta.mimo_db %}
+        <ul class="mapa-mimo-db">
+          {% for polozka in karta.mimo_db %}
+            <li>{{ polozka.cislo_bedny_mimo_db|default:polozka.popis_mimo_db }} · patro {{ polozka.patro }}</li>
+          {% endfor %}
+        </ul>
+      {% elif not karta.bedny %}
+        <p class="mapa-tlumene">Bez beden ve zpracování</p>
+      {% endif %}
+    </div>
+  </details>
+{% endwith %}

@@ -1,0 +1,133 @@
+<header class="mapa-hlavicka">
+  <h1>Mapa výroby</h1>
+  <span>Aktualizováno {{ current_time|date:"j. n. Y H:i" }}</span>
+</header>
+
+<div class="mapa-pudorys" style="--mapa-pocet-skupin-kontroly: {{ pocet_skupin_pro_sirku_kontroly }};">
+  <div class="mapa-horni-blok">
+    <section class="mapa-zona mapa-zona-s-mistnostmi mapa-kontrola" aria-labelledby="mapa-hala-1">
+      <h2 id="mapa-hala-1">Hala 1</h2>
+      <section class="mapa-podzona" aria-labelledby="mapa-kontrola">
+        <h3 id="mapa-kontrola">Kontrola</h3>
+        <div class="mapa-skupiny">
+          {% include "orders/partials/mapa_vyroby_skupiny.html" with skupiny=kontrola only %}
+        </div>
+      </section>
+    </section>
+
+    <section class="mapa-zona mapa-zona-s-mistnostmi mapa-prijem" aria-labelledby="mapa-hala-6">
+      <h2 id="mapa-hala-6">Hala 6</h2>
+      <section class="mapa-podzona" aria-labelledby="mapa-prijem">
+        <h3 id="mapa-prijem">Příjem</h3>
+        <div class="mapa-skupiny">
+          {% include "orders/partials/mapa_vyroby_skupiny.html" with skupiny=prijem only %}
+        </div>
+      </section>
+    </section>
+  </div>
+
+  <div class="mapa-levy-blok">
+    <section class="mapa-zona mapa-zona-s-mistnostmi" aria-labelledby="mapa-hala-3">
+      <h2 id="mapa-hala-3">Hala 3</h2>
+      <div class="mapa-podzony">
+        <section class="mapa-podzona mapa-zkontrolovano" aria-labelledby="mapa-zkontrolovano">
+          <h3 id="mapa-zkontrolovano">Zkontrolováno</h3>
+          <div class="mapa-skupiny">
+            {% include "orders/partials/mapa_vyroby_skupiny.html" with skupiny=zkontrolovano only %}
+          </div>
+        </section>
+        <section class="mapa-podzona mapa-expedice" aria-labelledby="mapa-expedice">
+          <h3 id="mapa-expedice">K expedici</h3>
+          <div class="mapa-skupiny">
+            {% include "orders/partials/mapa_vyroby_skupiny.html" with skupiny=expedice only %}
+          </div>
+        </section>
+      </div>
+    </section>
+    <section class="mapa-zona mapa-zinkovna" aria-labelledby="mapa-zinkovna">
+      <h2 id="mapa-zinkovna">Zinkovna <span>{{ zinkovna|length }}</span></h2>
+      {% include "orders/partials/mapa_vyroby_bedny.html" with bedny=zinkovna only %}
+    </section>
+  </div>
+
+  <section class="mapa-zona mapa-plan" aria-labelledby="mapa-plan">
+    <h2 id="mapa-plan">K navezení <span>Plánované pozice</span></h2>
+    <div id="mapa-plan-pozice" class="mapa-pozice" tabindex="0" role="region" aria-labelledby="mapa-plan" data-mapa-scroll>
+      {% include "orders/partials/mapa_vyroby_skupiny.html" with skupiny=k_navezeni only %}
+    </div>
+  </section>
+
+  <section class="mapa-zona mapa-zona-s-mistnostmi mapa-hala" aria-labelledby="mapa-hala">
+    <h2 id="mapa-hala">Hala 2</h2>
+    <div class="mapa-hala-obsah">
+      <h3 id="mapa-navezeno" class="mapa-mezititulek">Navezeno</h3>
+      <div id="mapa-navezeno-pozice" class="mapa-pozice" tabindex="0" role="region" aria-labelledby="mapa-navezeno" data-mapa-scroll>
+        {% include "orders/partials/mapa_vyroby_skupiny.html" with skupiny=navezeno only %}
+      </div>
+
+      <h3 class="mapa-mezititulek">Nakládání</h3>
+      <div class="mapa-stroje mapa-nakladani">
+        {% include "orders/partials/mapa_vyroby_pracoviste.html" with pracoviste=nakladani only %}
+      </div>
+
+      <h3 class="mapa-mezititulek">Pracoviště</h3>
+      {% for rada in rady_pracovist %}
+        {% if rada or forloop.first %}
+          <div class="mapa-stroje {% if forloop.first %}mapa-stroje-horni{% else %}mapa-stroje-dolni{% endif %}">
+            {% if forloop.first %}
+              <section class="mapa-stroj mapa-odkladaci-stoly" aria-labelledby="mapa-odkladaci-stoly">
+                <h4 id="mapa-odkladaci-stoly">Odkládací stoly</h4>
+                {% include "orders/partials/mapa_vyroby_bedny.html" with bedny=bedny_bez_umisteni only %}
+                {% if mezi_kroky %}
+                  <div class="mapa-stroje mapa-sarze-na-stolech">
+                    {% for karta in mezi_kroky %}
+                      {% include "orders/partials/mapa_vyroby_sarze.html" with karta=karta rozbalit=True zobrazit_posledni_pracoviste=True only %}
+                    {% endfor %}
+                  </div>
+                {% elif not bedny_bez_umisteni %}
+                  <span class="mapa-tlumene">Prázdné</span>
+                {% endif %}
+              </section>
+            {% endif %}
+            {% include "orders/partials/mapa_vyroby_pracoviste.html" with pracoviste=rada only %}
+          </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="mapa-zona mapa-zona-s-mistnostmi mapa-dokonceni" aria-labelledby="mapa-dokonceni">
+    <h2 id="mapa-dokonceni">Hala 5</h2>
+    <div class="mapa-podzony mapa-podzony-vedle-sebe">
+      <section class="mapa-podzona" aria-labelledby="mapa-rovnani">
+        <h3 id="mapa-rovnani">Rovnání</h3>
+        <div class="mapa-skupiny">
+          {% include "orders/partials/mapa_vyroby_skupiny.html" with skupiny=rovnani only %}
+        </div>
+      </section>
+      <section class="mapa-podzona" aria-labelledby="mapa-k-rovnani">
+        <h3 id="mapa-k-rovnani" class="mapa-skupina-nadpis">K rovnání <span>{{ k_rovnani|length }}</span></h3>
+        {% if k_rovnani %}
+          <div class="mapa-skupina">
+            {% include "orders/partials/mapa_vyroby_bedny.html" with bedny=k_rovnani only %}
+          </div>
+        {% endif %}
+      </section>
+      <section class="mapa-podzona" aria-labelledby="mapa-tryskani">
+        <h3 id="mapa-tryskani">Tryskání</h3>
+        <div class="mapa-skupiny">
+          {% include "orders/partials/mapa_vyroby_skupiny.html" with skupiny=tryskani only %}
+        </div>
+      </section>
+    </div>
+  </section>
+</div>
+
+{% if dalsi_pracoviste %}
+  <section class="mapa-zona mapa-dalsi-pracoviste" aria-labelledby="mapa-dalsi-pracoviste">
+    <h2 id="mapa-dalsi-pracoviste">Další pracoviště</h2>
+    <div class="mapa-stroje">
+      {% include "orders/partials/mapa_vyroby_pracoviste.html" with pracoviste=dalsi_pracoviste only %}
+    </div>
+  </section>
+{% endif %}

@@ -1,0 +1,19 @@
+{% extends "orders/base.html" %}
+{% load static %}
+
+{% block title %}Mapa výroby | HPM{% endblock %}
+
+{% block extra_head %}{{ block.super }}
+  <link rel="stylesheet" href="{% static 'orders/css/mapa_vyroby.css' %}">
+{% endblock %}
+
+{% block content %}
+  <div id="mapa-vyroby" class="mapa-vyroby"
+       hx-get="{% url 'mapa_vyroby' %}" hx-trigger="every 60s" hx-swap="innerHTML">
+    {% include "orders/partials/mapa_vyroby_content.html" %}
+  </div>
+{% endblock %}
+
+{% block script %}{{ block.super }}
+  <script src="{% static 'orders/js/mapa_vyroby.js' %}" defer></script>
+{% endblock %}

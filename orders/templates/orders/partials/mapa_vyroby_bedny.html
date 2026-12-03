@@ -1,0 +1,9 @@
+{% load custom_filters %}
+
+{% if bedny %}
+  <ul class="mapa-bedny" role="list">
+    {% for bedna in bedny %}
+      <li><a href="{% url 'bedna_scan' bedna.cislo_bedny %}" aria-label="Bedna {{ bedna.cislo_bedny }}">{{ bedna|colored_cislo_bedny }}</a></li>
+    {% endfor %}
+  </ul>
+{% endif %}

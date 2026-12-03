@@ -1,0 +1,6 @@
+{% for skupina in skupiny %}
+  <section class="mapa-skupina">
+    <div class="mapa-skupina-nadpis"><strong>{{ skupina.nazev }}</strong> <span>{{ skupina.bedny|length }}</span></div>
+    {% include "orders/partials/mapa_vyroby_bedny.html" with bedny=skupina.bedny only %}
+  </section>
+{% endfor %}
