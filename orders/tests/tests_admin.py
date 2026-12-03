@@ -1713,22 +1713,22 @@ class BednaAdminTests(AdminBase):
 
     def test_changelist_view_and_list_display(self):
         req = self.get_request()
-        self.admin.changelist_view(req)
+        response = self.admin.changelist_view(req)
         self.assertEqual(
-            self.admin.list_editable,
+            response.context_data['cl'].list_editable,
             ['stav_bedny', 'tryskat', 'rovnat', 'hmotnost', 'poznamka']
         )
 
         req = self.get_request({'stav_bedny': 'EX'})
-        self.admin.changelist_view(req)
-        self.assertEqual(self.admin.list_editable, [])
+        response = self.admin.changelist_view(req)
+        self.assertEqual(response.context_data['cl'].list_editable, [])
 
         ld = self.admin.get_list_display(self.get_request())
         self.assertNotIn('kamion_vydej_link', ld)
         ld2 = self.admin.get_list_display(self.get_request({'stav_bedny': 'EX'}))
         self.assertIn('kamion_vydej_link', ld2)
 
-    def test_checked_changelist_replaces_customer_box_number_with_release(self):
+    def test_checked_changelist_adds_release_and_hides_customer_box_number(self):
         checked_request = self.get_request({'stav_bedny': StavBednyChoice.ZKONTROLOVANO})
         columns = self.admin.get_list_display(checked_request)
         self.assertNotIn('behalter_nr', columns)
@@ -1739,7 +1739,7 @@ class BednaAdminTests(AdminBase):
         for state in (StavBednyChoice.PRIJATO, StavBednyChoice.K_EXPEDICI):
             with self.subTest(state=state):
                 columns = self.admin.get_list_display(self.get_request({'stav_bedny': state}))
-                self.assertIn('behalter_nr', columns)
+                self.assertNotIn('behalter_nr', columns)
                 self.assertNotIn('get_uvolneni_kontroly', columns)
 
         self.bedna.stav_bedny = StavBednyChoice.ZKONTROLOVANO
@@ -1975,7 +1975,7 @@ class BednaAdminTests(AdminBase):
             self.admin.get_actions(chemistry_request_without_permission),
         )
         list_display = self.admin.get_list_display(chemistry_request_without_permission)
-        self.assertIn('behalter_nr', list_display)
+        self.assertNotIn('behalter_nr', list_display)
         self.assertIn('stav_bedny', list_display)
         self.assertNotIn('get_obsah_ca', list_display)
         response = self.admin.changelist_view(chemistry_request_without_permission)
@@ -1983,8 +1983,8 @@ class BednaAdminTests(AdminBase):
 
     def test_changelist_view_pozastaveno_filter_keeps_editable(self):
         req = self.get_request({'pozastaveno': 'True'})
-        self.admin.changelist_view(req)
-        self.assertEqual(self.admin.list_editable, [])
+        response = self.admin.changelist_view(req)
+        self.assertEqual(response.context_data['cl'].list_editable, [])
         ld = self.admin.get_list_display(req)
         self.assertNotIn('kamion_vydej_link', ld)        
 

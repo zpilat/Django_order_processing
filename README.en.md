@@ -118,8 +118,9 @@ when deploying and edit those files to update the documentation.
 
 ## Imports and printing
 
-For SPX, FAUF is entered manually on crates using **Doplnit FAUF** in the truck
-detail; imports leave it empty. The delivery note prints it after `Beleg-Nr.`
+For SPX, enter FAUF using **Doplnit FAUF** in the inbound or outbound truck details.
+The same view lets you edit **LE-Nummer**, the customer's crate number.
+Imports leave FAUF empty. The delivery note prints it after `Beleg-Nr.`
 and omits the former container column. Missing values show a warning with an
 option to continue to PDF. See the Czech [truck manual](docs/manual_kamion.md)
 for the workflow and permissions.

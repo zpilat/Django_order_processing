@@ -213,6 +213,9 @@ Pokud uživatel nemá potřebné oprávnění, pole jsou read-only nebo se akce 
 
 Inline editace je dynamická podle filtru a oprávnění.
 
+Číslo bedny zákazníka lze v běžném seznamu vyhledat. Jako sloupec **LE-Nummer**
+se zobrazuje v režimu **Doplnit FAUF** pro SPX.
+
 Zjednodušeně:
 
 - Bez filtru nebo v nevhodném stavu se editace omezí.
@@ -227,14 +230,16 @@ Rozpracované změny v seznamu nejprve uložte tlačítkem Uložit. Při odchodu
 
 Z detailu kamionu SPX otevřete **Doplnit FAUF**. Jde o běžný seznam beden
 omezený na daný kamion, s parametrem `fauf=1`; u kamionu výdej se přidává
-`stav_bedny=EX`. Sloupec **FAUF** je hned za Zakázkou, Poznámka HPM je skrytá.
-Místo čísla bedny zákazníka se vedle interního čísla bedny zobrazuje
-**FA / Bestell-Nr.** (`vyrobni_zakazka`), podle kterého lze bednu dohledat
-na zákaznických průvodkách. Výrobní zakázka je pouze pro čtení.
+`stav_bedny=EX`. Sloupec **FAUF** je hned za Zakázkou a **LE-Nummer**
+nahrazuje sloupec **Kam. příjem** u příjmu i výdeje SPX. Poznámka HPM je skrytá.
+Vedle interního čísla bedny se zobrazuje **FA / Bestell-Nr.** (`vyrobni_zakazka`),
+podle kterého lze bednu dohledat na zákaznických průvodkách. Výrobní zakázka
+je pouze pro čtení.
 Bez výběru konkrétního stavu režim FAUF zahrnuje všechny stavy, včetně
 Nepřijato a Expedováno; výchozí omezení běžného seznamu na sklad zde neplatí.
-Editovat lze pouze FAUF a více řádků uložit najednou tlačítkem **Uložit**.
-Políčko má prostor pro celé osmimístné číslo; prázdnou hodnotu lze uložit také.
+Pole **FAUF** a **LE-Nummer** lze upravit ve více řádcích a uložit najednou
+tlačítkem **Uložit**. Pole FAUF má prostor pro celé osmimístné číslo.
+LE-Nummer je text o délce nejvýše 20 znaků. Obě pole lze ponechat prázdná.
 
 Platí běžné oprávnění ke změně bedny a příslušná zvláštní oprávnění:
 u Nepřijato `change_neprijata_bedna` (oprávnění pouze k poznámce nestačí),

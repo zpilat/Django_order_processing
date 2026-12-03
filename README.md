@@ -122,8 +122,9 @@ a `README.md`. Návody se upravují v těchto souborech, nikoli v administraci.
 
 ## Importy a tisk
 
-U SPX se FAUF doplňuje ručně do beden přes odkaz **Doplnit FAUF** v detailu
-kamionu; import ho nechává prázdné. Dodací list ho tiskne za `Beleg-Nr.` místo
+U SPX se FAUF doplňuje ručně přes **Doplnit FAUF** v detailu příjmového nebo
+výdejového kamionu. Ve stejném přehledu lze upravit i **LE-Nummer** (číslo bedny
+zákazníka). Import nechává FAUF prázdné. Dodací list ho tiskne za `Beleg-Nr.` místo
 původního sloupce obalu. Chybějící hodnoty vyvolají upozornění s možností
 pokračovat do PDF. Postup a oprávnění jsou v [manuálu kamionů](docs/manual_kamion.md).
 

@@ -23,8 +23,8 @@ Režim FAUF pro SPX používá stávající oprávnění: vedle `change_bedna` v
 u nepřijaté bedny `change_neprijata_bedna`, u expedované
 `change_expedovana_bedna` a u pozastavené také `change_pozastavena_bedna`.
 Samotné oprávnění k poznámce nepřijaté bedny nestačí. Režim dovoluje změnit
-pouze FAUF, omezuje ukládání na vyfiltrované bedny a pod zámkem znovu ověřuje
-oprávnění podle aktuálního stavu. Zápis se zaznamenává do historie s autorem.
+pole **FAUF** a **LE-Nummer** u vyfiltrovaných beden. Před zápisem znovu ověřuje
+oprávnění podle aktuálního stavu uzamčené bedny. Změnu zaznamenává do historie s autorem.
 
 Hesla spravuje Django; projekt nemá vlastní `PASSWORD_HASHERS`, používá tedy výchozí konfiguraci s PBKDF2. Instalované knihovny Argon2 či bcrypt samy nezmění zvolený algoritmus. Projekt má zapnuté validátory podobnosti hesla, minimální délky, běžných hesel a čistě číselných hesel. Viz [správa hesel v Django 5.2](https://docs.djangoproject.com/en/5.2/topics/auth/passwords/).
 

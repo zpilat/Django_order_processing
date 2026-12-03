@@ -20,6 +20,7 @@ from django.http import JsonResponse, HttpResponseRedirect
 from django.utils import timezone
 from django.utils.formats import number_format
 from datetime import datetime
+from functools import partial
 
 from simple_history.admin import SimpleHistoryAdmin
 from simple_history.template_utils import HistoricalRecordContextHelper
@@ -105,6 +106,7 @@ logger = logging.getLogger('orders')
 CHEMIE_VIEW_PARAM = 'chemie'
 CHEMIE_VIEW_PERMISSION = 'orders.filter_chemistry_bedna'
 FAUF_VIEW_PARAM = 'fauf'
+FAUF_EDITABLE_FIELDS = ('fauf', 'behalter_nr')
 
 
 class ChoiceLabelsHistoricalRecordContextHelper(HistoricalRecordContextHelper):
@@ -3049,7 +3051,7 @@ class BednaAdmin(HistoryViewOnlyAdmin):
 
     # Parametry pro zobrazení seznamu v administraci
     list_display = (
-        'get_notif_alert', 'get_cislo_bedny', 'behalter_nr', 'get_poradi_bedny_v_zakazce', 'zakazka_link', 'get_zakaznik_zkratka', 'kamion_prijem_link',
+        'get_notif_alert', 'get_cislo_bedny', 'get_poradi_bedny_v_zakazce', 'zakazka_link', 'get_zakaznik_zkratka', 'kamion_prijem_link',
         'kamion_vydej_link', 'stav_bedny', 'rovnat', 'tryskat', 'zinkovat', 'get_pozinkovano', 'get_prumer', 'get_delka_int','get_skupina_TZ',
         'get_material', 'get_typ_hlavy', 'get_celozavit', 'get_zkraceny_popis', 'hmotnost', 'tara', 'get_hmotnost_brutto',
         'mnozstvi', 'pozice', 'get_priorita', 'get_datum_prijem', 'get_datum_vydej', 'get_postup', 'cena_za_kg', 'get_odberatel','poznamka',
@@ -3218,6 +3220,7 @@ class BednaAdmin(HistoryViewOnlyAdmin):
         """
         list_display = self.get_list_display(request)
         list_display_links = self.get_list_display_links(request, list_display)
+        list_editable = self._get_changelist_editable_fields(request, list_display)
         if self.get_actions(request):
             list_display = ['action_checkbox', *list_display]
         sortable_by = self.get_sortable_by(request)
@@ -3236,7 +3239,7 @@ class BednaAdmin(HistoryViewOnlyAdmin):
             self.get_list_select_related(request),
             per_page,
             self.list_max_show_all,
-            self.list_editable,
+            list_editable,
             self,
             sortable_by,
             self.search_help_text,
@@ -3955,7 +3958,7 @@ class BednaAdmin(HistoryViewOnlyAdmin):
         Dynamicky určí, která pole jsou inline-editovatelná v changelistu.
         Standarně jsou editovatelná pole: stav_bedny, tryskat, rovnát, zinkovat, hmotnost, tara, poznamka.
         Podmínky (podle původní logiky/testů):
-        - V režimu FAUF je editovatelné pouze fauf; u Nepřijato a Expedováno
+        - V režimu FAUF jsou editovatelné FAUF a číslo bedny zákazníka. U Nepřijato a Expedováno
           se vyžaduje příslušné stávající oprávnění k úpravě bedny.
         - Pokud je zařízení mobil => žádná inline editace.
         - Filtr EXPEDOVANO vypíná běžnou inline editaci; filtr pozastaveno=True vypíná veškerou inline editaci.
@@ -3992,7 +3995,7 @@ class BednaAdmin(HistoryViewOnlyAdmin):
             if state_permission and not request.user.has_perm(state_permission):
                 return []
 
-            return ['fauf']
+            return list(FAUF_EDITABLE_FIELDS)
 
         if stav_filter == StavBednyChoice.EXPEDOVANO:
             return []
@@ -4065,21 +4068,22 @@ class BednaAdmin(HistoryViewOnlyAdmin):
         """
         return BednaChangeListForm
 
+    def _get_changelist_editable_fields(self, request, list_display):
+        links = self.get_list_display_links(request, list_display)
+        return [
+            field for field in self.get_list_editable(request)
+            if field in list_display and field not in links
+        ]
+
     @transaction.atomic
     def changelist_view(self, request, extra_context=None):
         """
         Přizpůsobení zobrazení seznamu beden podle aktivního filtru.
-        Dynamicky nastaví list_editable podle get_list_editable, ověří, zda jsou tyto pole v list_display nebo v list_display_links.
-        Pokud není některé pole z list_editable v list_display nebo je v list_display_links, odstraní ho z list_editable.
+        Při uložení zpracuje pouze skutečné změny editovatelných polí.
         """
         clean_redirect_url = self._get_changelist_clean_redirect_url(request)
         if clean_redirect_url is not None:
             return HttpResponseRedirect(clean_redirect_url)
-
-        editable = self.get_list_editable(request)
-        links = self.get_list_display_links(request, self.get_list_display(request))
-        display = self.get_list_display(request)
-        self.list_editable = [f for f in editable if f in display and f not in links]
 
         extra_context = extra_context or {}
         latest = self._get_latest_change_marker()
@@ -4115,7 +4119,7 @@ class BednaAdmin(HistoryViewOnlyAdmin):
             touched_field_names = set(request.POST.getlist('_touched_field'))
             formset_data = request.POST
             if touched_enabled and touched_field_names:
-                editable_fields = tuple(self.list_editable or ())
+                editable_fields = self._get_changelist_editable_fields(request, self.get_list_display(request))
                 if editable_fields:
                     formset_for_initials = FormSet(queryset=modified_queryset)
                     normalized_data = request.POST.copy()
@@ -4163,10 +4167,13 @@ class BednaAdmin(HistoryViewOnlyAdmin):
                         if self._is_fauf_view(request):
                             if not self._can_change_fauf(request, obj):
                                 raise PermissionDenied
-                            fauf = form.cleaned_data['fauf']
-                            if obj.fauf != fauf:
-                                obj.fauf = fauf
-                                obj.save(update_fields=['fauf'])
+                            update_fields = []
+                            for field in FAUF_EDITABLE_FIELDS:
+                                if field in changed and getattr(obj, field) != form.cleaned_data[field]:
+                                    setattr(obj, field, form.cleaned_data[field])
+                                    update_fields.append(field)
+                            if update_fields:
+                                obj.save(update_fields=update_fields)
                             continue
 
                         # Aplikují se změny z formuláře na objekt.
@@ -4197,17 +4204,25 @@ class BednaAdmin(HistoryViewOnlyAdmin):
         Pokud je bedna pozastavena a uživatel má příslušná oprávnění, dojde pouze k vizuálnímu zvýraznění polí.
         Pokud je bedna pozastavena a uživatel nemá příslušná oprávnění, zakáže se editace polí.
         """
-        formset = super().get_changelist_formset(request, **kwargs)
+        fields = self._get_changelist_editable_fields(request, self.get_list_display(request))
+        defaults = {
+            'formfield_callback': partial(self.formfield_for_dbfield, request=request),
+            'labels': {'behalter_nr': 'LE-Nummer'},
+            **kwargs,
+        }
+        formset = modelformset_factory(
+            self.model, self.get_changelist_form(request), extra=0, fields=fields, **defaults,
+        )
 
         class CustomFormset(formset):
             def __init__(self_inner, *args, **kwargs):
                 super().__init__(*args, **kwargs)
                 for form in self_inner.forms:
                     obj = form.instance
-                    if self._is_fauf_view(request) and 'fauf' in form.fields:
-                        form.fields['fauf'].disabled = not self._can_change_fauf(
-                            request, obj
-                        )
+                    if self._is_fauf_view(request) and not self._can_change_fauf(request, obj):
+                        for field in FAUF_EDITABLE_FIELDS:
+                            if field in form.fields:
+                                form.fields[field].disabled = True
                     if obj.pozastaveno:
                         for _, field in form.fields.items():
                             # Vizuální zvýraznění pozastavených polí v changelistu
@@ -4231,7 +4246,7 @@ class BednaAdmin(HistoryViewOnlyAdmin):
             return list_display
 
         removed_columns = {
-            'behalter_nr', 'stav_bedny', 'get_uvolneni_kontroly', 'rovnat', 'tryskat', 'zinkovat',
+            'stav_bedny', 'get_uvolneni_kontroly', 'rovnat', 'tryskat', 'zinkovat',
             'pozice', 'kamion_prijem_link',
         }
         chemistry_columns = ['get_material', 'get_sarze', 'get_obsah_ca', 'get_obsah_p', 'get_obsah_zn']
@@ -4285,6 +4300,9 @@ class BednaAdmin(HistoryViewOnlyAdmin):
         Pokud není filtr stav bedny == Prijato, vyloučí se zobrazení sloupce get_material.
         """
         list_display = list(super().get_list_display(request))
+        fauf_view = self._is_fauf_view(request)
+        if fauf_view:
+            list_display[list_display.index('kamion_prijem_link')] = 'behalter_nr'
         stav_bedny = request.GET.get('stav_bedny', None)
         stav_zinkovani = request.GET.get('zinkovani', None)
         zinkovani_aktivni_filter = stav_zinkovani is not None
@@ -4343,15 +4361,14 @@ class BednaAdmin(HistoryViewOnlyAdmin):
                 list_display.remove('get_material')
 
         if stav_bedny == StavBednyChoice.ZKONTROLOVANO:
-            for column in ('behalter_nr', 'pozice'):
-                if column in list_display:
-                    list_display.remove(column)
+            if 'pozice' in list_display:
+                list_display.remove('pozice')
             list_display.insert(list_display.index('stav_bedny') + 1, 'get_uvolneni_kontroly')
 
-        if self._is_fauf_view(request):
+        if fauf_view:
             list_display = [
                 column for column in list_display
-                if column not in ('poznamka', 'fauf', 'behalter_nr', 'vyrobni_zakazka')
+                if column not in ('poznamka', 'fauf', 'vyrobni_zakazka')
             ]
             list_display.insert(
                 list_display.index('get_cislo_bedny') + 1,

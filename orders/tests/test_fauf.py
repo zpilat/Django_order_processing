@@ -107,6 +107,11 @@ class FaufTests(TestCase):
                     self.assertNotIn('stav_bedny', query)
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200)
+                columns = response.context['cl'].list_display
+                self.assertIn('behalter_nr', columns)
+                self.assertNotIn('kamion_prijem_link', columns)
+                self.assertContains(response, '>LE-Nummer</a>')
+                self.assertContains(response, 'name="form-0-behalter_nr"')
                 ids = set(response.context['cl'].queryset.values_list('pk', flat=True))
                 if truck.prijem_vydej == KamionChoice.VYDEJ:
                     self.assertIn(self.crate.pk, ids)
@@ -138,16 +143,13 @@ class FaufTests(TestCase):
 
     def test_fauf_view_identifies_crates_by_manufacturing_order(self):
         self.crate.vyrobni_zakazka = 'WO-12345678'
-        self.crate.behalter_nr = 'CONTAINER-HIDDEN'
-        self.crate.save(update_fields=['vyrobni_zakazka', 'behalter_nr'])
+        self.crate.save(update_fields=['vyrobni_zakazka'])
         response = self.client.get(self.fauf_url())
         self.assertEqual(response.status_code, 200)
         columns = response.context['cl'].list_display
         self.assertEqual(columns[columns.index('get_cislo_bedny') + 1], 'vyrobni_zakazka')
         self.assertEqual(columns[columns.index('zakazka_link') + 1], 'fauf')
-        self.assertNotIn('behalter_nr', columns)
         self.assertContains(response, 'WO-12345678')
-        self.assertNotContains(response, 'CONTAINER-HIDDEN')
         self.assertNotContains(response, 'name="form-0-vyrobni_zakazka"')
 
     def test_manufacturing_order_column_is_present_in_all_fauf_states_only(self):
@@ -160,24 +162,30 @@ class FaufTests(TestCase):
                 request.user = self.superuser
                 columns = self.crate_admin.get_list_display(request)
                 self.assertEqual(columns.count('vyrobni_zakazka'), 1)
-                self.assertNotIn('behalter_nr', columns)
+                self.assertEqual(columns.count('behalter_nr'), 1)
+                self.assertNotIn('kamion_prijem_link', columns)
         request = RequestFactory().get(reverse('admin:orders_bedna_changelist'))
         request.user = self.superuser
         columns = self.crate_admin.get_list_display(request)
-        self.assertIn('behalter_nr', columns)
+        self.assertNotIn('behalter_nr', columns)
         self.assertNotIn('vyrobni_zakazka', columns)
 
-    def test_only_fauf_is_saved_on_dispatched_crate_with_history(self):
-        response = self.post_fauf(
-            self.crate, '12345678', **{'form-0-poznamka': 'tampered', 'form-0-stav_bedny': 'NE'},
-        )
+    def test_only_fauf_and_le_number_are_saved_on_dispatched_crate_with_history(self):
+        response = self.post_fauf(self.crate, '12345678', **{
+            'form-0-behalter_nr': '00042-LE',
+            'form-0-poznamka': 'ignored',
+            'form-0-stav_bedny': 'NE',
+            '_touched_field': ['form-0-fauf', 'form-0-behalter_nr'],
+        })
         self.assertEqual(response.status_code, 302)
         self.crate.refresh_from_db()
         self.assertEqual(self.crate.fauf, 12345678)
+        self.assertEqual(self.crate.behalter_nr, '00042-LE')
         self.assertEqual(self.crate.stav_bedny, StavBednyChoice.EXPEDOVANO)
         self.assertIsNone(self.crate.poznamka)
         history = self.crate.history.first()
         self.assertEqual(history.fauf, 12345678)
+        self.assertEqual(history.behalter_nr, '00042-LE')
         self.assertEqual(history.history_user_id, self.superuser.pk)
         self.second_crate.refresh_from_db()
         self.assertIsNone(self.second_crate.fauf)
@@ -187,9 +195,14 @@ class FaufTests(TestCase):
         response = self.client.get(self.fauf_url())
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, 'name="form-0-fauf"')
-        self.post_fauf(self.crate, '12345678')
+        self.assertNotContains(response, 'name="form-0-behalter_nr"')
+        self.post_fauf(self.crate, '12345678', **{
+            'form-0-behalter_nr': '00042',
+            '_touched_field': ['form-0-fauf', 'form-0-behalter_nr'],
+        })
         self.crate.refresh_from_db()
         self.assertIsNone(self.crate.fauf)
+        self.assertIsNone(self.crate.behalter_nr)
         self.grant('change_expedovana_bedna')
         self.assertEqual(self.post_fauf(self.crate, '12345678').status_code, 302)
         self.crate.refresh_from_db()
@@ -235,9 +248,43 @@ class FaufTests(TestCase):
         self.assertEqual(self.unreceived.fauf, 12345678)
 
     def test_other_truck_id_cannot_be_updated(self):
-        self.post_fauf(self.other_crate, '12345678')
+        self.post_fauf(self.other_crate, '12345678', **{
+            'form-0-behalter_nr': '00042',
+            '_touched_field': ['form-0-fauf', 'form-0-behalter_nr'],
+        })
         self.other_crate.refresh_from_db()
         self.assertIsNone(self.other_crate.fauf)
+        self.assertIsNone(self.other_crate.behalter_nr)
+
+    def test_incoming_fauf_view_saves_only_touched_field(self):
+        url = reverse('admin:orders_bedna_changelist', query={
+            'fauf': '1', 'zakaznik': 'SPX',
+            'zakazka__kamion_prijem__id__exact': self.incoming.pk,
+        })
+        self.unreceived.fauf = 87654321
+        self.unreceived.save(update_fields=['fauf'])
+
+        for value in ('00042-LE', ''):
+            with self.subTest(le_number=value):
+                response = self.post_fauf(self.unreceived, '12345678', url, **{
+                    'form-0-behalter_nr': value,
+                    '_touched_field': 'form-0-behalter_nr',
+                })
+                self.assertEqual(response.status_code, 302)
+                self.unreceived.refresh_from_db()
+                self.assertEqual(self.unreceived.behalter_nr, value or None)
+                self.assertEqual(self.unreceived.fauf, 87654321)
+
+    def test_invalid_le_number_leaves_both_fields_unchanged(self):
+        response = self.post_fauf(self.crate, '12345678', **{
+            'form-0-behalter_nr': '0' * 21,
+            '_touched_field': ['form-0-fauf', 'form-0-behalter_nr'],
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['cl'].formset.forms[0].errors.as_data()['behalter_nr'][0].code, 'max_length')
+        self.crate.refresh_from_db()
+        self.assertIsNone(self.crate.behalter_nr)
+        self.assertIsNone(self.crate.fauf)
 
     def test_paused_dispatched_crate_requires_both_special_permissions(self):
         self.crate.pozastaveno = True

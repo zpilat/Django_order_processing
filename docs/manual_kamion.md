@@ -127,17 +127,17 @@ První import a převzetí do faktury ověřte v testovací kopii OMEGY. Obsah o
 
 FAUF není součástí vstupního dodacího listu a import ho nechává prázdné.
 
-1. Otevřete detail kamionu SPX a klikněte na **Doplnit FAUF**.
+1. Otevřete detail příjmového nebo výdejového kamionu SPX a klikněte na **Doplnit FAUF**.
 2. Otevře se seznam beden daného kamionu v režimu `fauf=1`. U výdeje odkaz
    přidává také `stav_bedny=EX`, aby zobrazil expedované bedny.
-3. Doplňte čísla ve sloupci **FAUF**, který je vpravo od Zakázky.
+3. Doplňte **FAUF** vpravo od Zakázky. Číslo bedny zákazníka upravte ve
+   sloupci **LE-Nummer**, který nahrazuje sloupec **Kam. příjem**.
 4. Změny uložte tlačítkem **Uložit**.
 5. Odkazem **Ukončit doplňování FAUF** obnovíte běžné sloupce;
    filtr kamionu i stavu zůstane zachovaný.
 
-V režimu FAUF je editovatelné pouze toto pole a Poznámka HPM je skrytá.
-Místo čísla bedny zákazníka seznam zobrazuje výrobní zakázku
-**FA / Bestell-Nr.**, aby šlo FAUF přiřadit podle zákaznických průvodek.
+V režimu FAUF jsou editovatelné sloupce **FAUF** a **LE-Nummer**. Poznámka HPM
+je skrytá. Sloupec **FA / Bestell-Nr.** pomáhá dohledat bednu na zákaznické průvodce.
 Platí současná oprávnění k úpravám beden: u nepřijatých beden je potřeba
 `change_neprijata_bedna`, u expedovaných `change_expedovana_bedna`.
 Pozastavené bedny vyžadují navíc oprávnění k jejich úpravě. Bez potřebných
