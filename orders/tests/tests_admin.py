@@ -1098,7 +1098,7 @@ class KamionAdminTests(AdminBase):
         self.assertIn('<td>VORG-1</td>', html)
         self.assertIn('<td>00012</td>', html)
         self.assertIn(f'<td>{bedna.cislo_bedny}</td>', html)
-        self.assertIn('<td>Ø 10 x 50,5</td>', html)
+        self.assertIn('<td>ø10 x 50,5</td>', html)
         self.assertIn('<td>ART1</td>', html)
         self.assertRegex(html, r'<td>120,3</td>\s*<td></td>')
         self.assertIn('<td>–</td>', html)
