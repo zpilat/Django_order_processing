@@ -1105,6 +1105,7 @@ class Bedna(models.Model):
             ('scan_mark_bedna_zakaleno', 'Může označit bednu jako zakalenou přes skenování'),
             ('mark_bedna_zkontrolovano', 'Může označit bednu jako zkontrolovanou přes skenování'),
             ('mark_bedna_atypicky_prubeh', 'Může převést bednu na atypický průběh'),
+            ('change_bedna_atypicky_prubeh', 'Může ručně změnit příznak Atypický průběh bedny'),
             ('filter_chemistry_bedna', 'Filtr chemie a export chemických údajů beden'),
         )
         constraints = [models.CheckConstraint(

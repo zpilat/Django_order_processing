@@ -553,6 +553,13 @@ class BednaAdminForm(BednaModelForm):
     class Meta:
         model = Bedna
         fields = "__all__"
+        help_texts = {
+            'atypicky_prubeh': (
+                'Ruční změna upraví pouze příznak. Pro standardní převod použijte akci '
+                '„Převést na atypický průběh“. Měření jsou u atypické bedny nepovinná '
+                'a zadané výsledky se dál vyhodnocují.'
+            ),
+        }
         
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

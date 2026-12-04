@@ -1,8 +1,10 @@
 # Role a přidělování oprávnění
 
-Akce **Převést na atypický průběh, označit zkontrolováno s neshodou** vyžaduje současně `orders.change_bedna` a samostatné **Může převést bednu na atypický průběh** (`orders.mark_bedna_atypicky_prubeh`). Pole **Atypický průběh** je při vytvoření i úpravě bedny pouze pro čtení pro všechny uživatele včetně superuživatelů. Akce pracuje pouze s nepozastavenými přijatými bednami bez dosavadní kontroly a vyžaduje potvrzení účinků akce.
+Akce **Převést na atypický průběh, označit zkontrolováno s neshodou** vyžaduje současně `orders.change_bedna` a samostatné **Může převést bednu na atypický průběh** (`orders.mark_bedna_atypicky_prubeh`). Akce pracuje pouze s nepozastavenými přijatými bednami bez dosavadní kontroly a vyžaduje potvrzení účinků akce.
 
-Migrace `0251_atypicky_prubeh_opravneni` vytvoří nové oprávnění při `migrate`, ale nepřidělí ho žádné skupině ani uživateli. **Ve snímku z 17. listopadu 2026 je právo přidělené pouze skupině Manager; Příjem - Expedice ho nemá.** Další přidělení provede správce podle potřeby v oprávněních skupiny nebo uživatele. Superuživatel má přístup automaticky. Nové právo neopravňuje k zápisu měření, rozhodování o uvolnění ani dokončení kontroly; ty dál vyžadují `orders.mark_bedna_zkontrolovano`. Samotné kontrolorské právo převod na atypický průběh neumožňuje.
+Migrace `0251_atypicky_prubeh_opravneni` zavedla oprávnění pro akci převodu. **Ve snímku ze 17. listopadu 2026 ho má pouze skupina Manager.** Pro zápis měření, rozhodování o uvolnění a dokončení kontroly je potřeba `orders.mark_bedna_zkontrolovano`.
+
+Pro ruční zapnutí nebo vypnutí příznaku v detailu existující bedny je potřeba **Může ručně změnit příznak Atypický průběh bedny** (`orders.change_bedna_atypicky_prubeh`) a právo upravit danou bednu. Při založení bedny je pole pouze pro čtení. Migrace `0254_rucni_zmena_atypickeho_prubehu` založí nové oprávnění při `migrate`. Správce ho přiděluje v oprávněních uživatele nebo skupiny podle potřeby. Superuživatel jej má automaticky.
 
 Původní reklamační akce Přijato → Zakaleno je odstraněná. Historické oprávnění `orders.mark_bedna_zakaleno` může zůstat ve skupinách uvedených v tomto snímku, ale odstraněnou akci nezpřístupňuje. Pro skenové potvrzení Zakaleno nadále slouží samostatné `orders.scan_mark_bedna_zakaleno`.
 
@@ -68,6 +70,7 @@ Oprávnění `change_bedna`, `change_zakazka` a `change_kamion` slouží více a
 | Potvrdit Navezeno přes sken | `mark_bedna_navezeno` **nebo** `change_bedna`; pouze Přijato / K navezení a nepozastavená bedna. |
 | Potvrdit Zakaleno přes sken | `scan_mark_bedna_zakaleno`; pouze Navezeno / Ve zpracování a nepozastavená bedna. |
 | Převést na atypický průběh, označit zkontrolováno s neshodou | Současně `change_bedna` a `mark_bedna_atypicky_prubeh`; pouze nepozastavené Přijato bez kontroly a měření. Nahrazuje původní reklamační akci Přijato → Zakaleno. |
+| Ručně změnit příznak Atypický průběh | `change_bedna_atypicky_prubeh` a oprávnění upravit danou bednu. Pole lze upravit v detailu existující bedny. |
 | Vrátit Navezeno na Přijato příslušnou admin akcí | `mark_bedna_navezeno`; ověřit skutečný stav a návazný deník. |
 | Upravit nepřijatou bednu | `change_neprijata_bedna`; admin posuzuje také přístup do příslušné agendy. |
 | Upravit pouze poznámku nepřijaté bedny | `change_poznamka_neprijata_bedna`; bez plného práva k nepřijatým bednám je ostatní obsah jen pro čtení. |
