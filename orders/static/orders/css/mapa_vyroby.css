@@ -206,7 +206,7 @@
   display: block;
   padding: .1rem .22rem;
   color: var(--mapa-modra);
-  border: 1px solid #d5dfeb;
+  border: 1px solid var(--mapa-okraj-bedny, #d5dfeb);
   border-radius: .3rem;
   background: #fff;
   text-decoration: none;
@@ -245,8 +245,8 @@
   font-weight: 750;
 }
 
+.mapa-hala-obsah { --mapa-vyska-karty-pracoviste: 9rem; }
 .mapa-hala-obsah > .mapa-mezititulek:first-child { margin-top: 0; }
-.mapa-hala-obsah > .mapa-stroje { align-items: start; }
 
 .mapa-stroj {
   flex: 1 1 7.3rem;
@@ -258,18 +258,36 @@
 }
 
 .mapa-hala-obsah > .mapa-stroje > .mapa-stroj:not(.mapa-odkladaci-stoly) {
-  display: flex;
-  flex-direction: column;
-  height: 9rem;
+  min-height: var(--mapa-vyska-karty-pracoviste);
 }
 
-.mapa-hala-obsah .mapa-stroj-obsah {
-  min-height: 0;
-  overflow-y: auto;
+.mapa-oddeleni-sarzi {
+  margin: .25rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--mapa-okraj);
+  opacity: 1;
 }
 
+.mapa-stroje-po-kaleni,
 .mapa-stroje-horni { margin-bottom: .45rem; }
-.mapa-odkladaci-stoly { flex-basis: 100%; }
+
+.mapa-odkladaci-stoly {
+  flex-basis: 100%;
+  background: var(--mapa-podklad-stolu);
+}
+
+.mapa-odkladaci-stoly-pred-kalenim {
+  --mapa-podklad-stolu: #eef5fb;
+  --mapa-okraj-bedny: #a6c5e1;
+}
+
+.mapa-odkladaci-stoly-po-kaleni {
+  --mapa-podklad-stolu: #fbf4e7;
+  --mapa-okraj-bedny: #d7bc87;
+}
+
+.mapa-odkladaci-stoly .mapa-sarze { background: #fff; }
+.mapa-odkladaci-stoly .mapa-bedny a { background: var(--mapa-podklad-stolu); }
 
 .mapa-nakladani {
   display: grid;
@@ -320,8 +338,11 @@
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 
-  .mapa-odkladaci-stoly { grid-column: 1 / 6; }
-  .mapa-odkladaci-stoly + .mapa-stroj { grid-column: 6; }
+  .mapa-stroje-horni .mapa-odkladaci-stoly {
+    grid-column: 1 / 6;
+    min-height: var(--mapa-vyska-karty-pracoviste);
+  }
+  .mapa-stroje-horni .mapa-odkladaci-stoly + .mapa-stroj { grid-column: 6; }
 }
 
 @media (max-width: 56rem) {

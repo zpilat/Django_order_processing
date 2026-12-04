@@ -71,28 +71,16 @@
       </div>
 
       <h3 class="mapa-mezititulek">Pracoviště</h3>
-      {% for rada in rady_pracovist %}
-        {% if rada or forloop.first %}
-          <div class="mapa-stroje {% if forloop.first %}mapa-stroje-horni{% else %}mapa-stroje-dolni{% endif %}">
-            {% if forloop.first %}
-              <section class="mapa-stroj mapa-odkladaci-stoly" aria-labelledby="mapa-odkladaci-stoly">
-                <h4 id="mapa-odkladaci-stoly">Odkládací stoly</h4>
-                {% include "orders/partials/mapa_vyroby_bedny.html" with bedny=bedny_bez_umisteni only %}
-                {% if mezi_kroky %}
-                  <div class="mapa-stroje mapa-sarze-na-stolech">
-                    {% for karta in mezi_kroky %}
-                      {% include "orders/partials/mapa_vyroby_sarze.html" with karta=karta rozbalit=True zobrazit_posledni_pracoviste=True only %}
-                    {% endfor %}
-                  </div>
-                {% elif not bedny_bez_umisteni %}
-                  <span class="mapa-tlumene">Prázdné</span>
-                {% endif %}
-              </section>
-            {% endif %}
-            {% include "orders/partials/mapa_vyroby_pracoviste.html" with pracoviste=rada only %}
-          </div>
-        {% endif %}
-      {% endfor %}
+      <div class="mapa-stroje mapa-stroje-horni">
+        {% include "orders/partials/mapa_vyroby_odkladaci_stoly.html" with sarze=stoly_pred_kalenim bedny=bedny_bez_umisteni faze="pred-kalenim" nazev="Odkládací stoly - šarže před kalením" only %}
+        {% include "orders/partials/mapa_vyroby_pracoviste.html" with pracoviste=rady_pracovist.0 only %}
+      </div>
+      <div class="mapa-stroje mapa-stroje-po-kaleni">
+        {% include "orders/partials/mapa_vyroby_odkladaci_stoly.html" with sarze=stoly_po_kaleni faze="po-kaleni" nazev="Odkládací stoly - šarže po kalení" only %}
+      </div>
+      <div class="mapa-stroje mapa-stroje-dolni">
+        {% include "orders/partials/mapa_vyroby_pracoviste.html" with pracoviste=rady_pracovist.1 only %}
+      </div>
     </div>
   </section>
 

@@ -1,12 +1,13 @@
 {% for stroj in pracoviste %}
   <section class="mapa-stroj{% if stroj.sarze %} mapa-stroj-obsazeny{% endif %}">
     <h4>{{ stroj.nazev }}</h4>
-    <div id="mapa-stroj-{{ stroj.id }}" class="mapa-stroj-obsah" data-mapa-scroll>
-      {% for karta in stroj.sarze %}
-        {% include "orders/partials/mapa_vyroby_sarze.html" with karta=karta rozbalit=True only %}
-      {% empty %}
-        <span class="mapa-tlumene">Bez otevřené šarže</span>
-      {% endfor %}
-    </div>
+    {% for karta in stroj.sarze %}
+      {% if stroj.viceucelova_pec and not forloop.first %}
+        <hr class="mapa-oddeleni-sarzi">
+      {% endif %}
+      {% include "orders/partials/mapa_vyroby_sarze.html" with karta=karta rozbalit=True only %}
+    {% empty %}
+      <span class="mapa-tlumene">Bez otevřené šarže</span>
+    {% endfor %}
   </section>
 {% endfor %}

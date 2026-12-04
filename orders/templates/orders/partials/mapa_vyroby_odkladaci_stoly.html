@@ -1,0 +1,13 @@
+<section class="mapa-stroj mapa-odkladaci-stoly mapa-odkladaci-stoly-{{ faze }}" aria-labelledby="mapa-odkladaci-stoly-{{ faze }}">
+  <h4 id="mapa-odkladaci-stoly-{{ faze }}">{{ nazev }}</h4>
+  {% include "orders/partials/mapa_vyroby_bedny.html" with bedny=bedny only %}
+  {% if sarze %}
+    <div class="mapa-stroje mapa-sarze-na-stolech">
+      {% for karta in sarze %}
+        {% include "orders/partials/mapa_vyroby_sarze.html" with karta=karta rozbalit=True zobrazit_posledni_pracoviste=True only %}
+      {% endfor %}
+    </div>
+  {% elif not bedny %}
+    <span class="mapa-tlumene">Prázdné</span>
+  {% endif %}
+</section>

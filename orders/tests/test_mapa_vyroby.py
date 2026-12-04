@@ -1,6 +1,7 @@
 from datetime import time, timedelta
 
 from django.contrib.auth.models import Permission
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
@@ -56,6 +57,7 @@ class MapaVyrobyTests(ViewsTestBase):
         planned = self._bedna(StavBednyChoice.K_NAVEZENI, pozice=pos)
         delivered = self._bedna(StavBednyChoice.NAVEZENO, pozice=pos)
         paused = self._bedna(StavBednyChoice.PRIJATO, pozastaveno=True)
+        bez_sarze = self._bedna(StavBednyChoice.DO_ZPRACOVANI)
 
         response = self.client.get(url)
         self.assertTemplateUsed(response, 'orders/mapa_vyroby.html')
@@ -72,10 +74,17 @@ class MapaVyrobyTests(ViewsTestBase):
         self.assertEqual(partial.context['prijem'], [{'nazev': 'EUR', 'bedny': [self.b_eur_pr]}])
         self.assertEqual(partial.context['expedice'], [{'nazev': 'EUR', 'bedny': [self.b_vydej]}])
         self.assertNotContains(partial, reverse('bedna_scan', args=[self.b_abc_ex.cislo_bedny]))
+        self.assertContains(partial, reverse('bedna_scan', args=[bez_sarze.cislo_bedny]))
         self.assertNotContains(partial, 'K dořešení')
         self.assertNotContains(partial, 'Atypické bedny')
         self.assertNotContains(partial, 'Čeká jen na zinkování')
         self.assertNotContains(partial, 'Kontrola po zinkování')
+        html = partial.content.decode(partial.charset)
+        pozice_prvku = [html.index(prvek) for prvek in (
+            'mapa-stroje-horni', 'Odkládací stoly - šarže před kalením',
+            'mapa-stroje-po-kaleni', 'Odkládací stoly - šarže po kalení', 'mapa-stroje-dolni',
+        )]
+        self.assertEqual(pozice_prvku, sorted(pozice_prvku))
 
         paused.pozastaveno = False
         paused.save(update_fields=['pozastaveno'])
@@ -206,9 +215,43 @@ class MapaVyrobyTests(ViewsTestBase):
 
         mapa = build_mapa_vyroby(timezone.now())
 
-        self.assertEqual([karta['krok'] for karta in mapa['mezi_kroky']], [smiseny])
+        self.assertEqual([karta['krok'] for karta in mapa['stoly_po_kaleni']], [smiseny])
         self.assertEqual([karta['krok'] for karta in mapa['rady_pracovist'][1][0]['sarze']], [kroky[1]])
-        self.assertEqual(mapa['mezi_kroky'][0]['bedny'], [bedna])
+        self.assertEqual(mapa['stoly_po_kaleni'][0]['bedny'], [bedna])
+
+    def test_multipurpose_furnace_shows_later_batch_above_separator(self):
+        predehrev = Zarizeni.objects.create(
+            kod_zarizeni='PREDEHREV', nazev_zarizeni='Předehřev',
+            zkraceny_nazev_zarizeni='Předehřev', typ_zarizeni=TypZarizeniChoice.PREDEHREV,
+        )
+        pec = Zarizeni.objects.create(
+            kod_zarizeni='TQF_XL1', nazev_zarizeni='TQF XL 1',
+            zkraceny_nazev_zarizeni='TQF XL 1', typ_zarizeni=TypZarizeniChoice.VICEUCELOVKA,
+        )
+        vcera = timezone.localdate() - timedelta(days=1)
+        kroky = {}
+        for zarizeni in (predehrev, pec):
+            kroky[zarizeni.pk] = [
+                SarzeKrok.objects.create(
+                    sarze=Sarze.objects.create(datum_zalozeni=datum, stav_sarze=StavSarzeChoice.NALOZENA),
+                    datum=datum, zacatek=zacatek, zarizeni=zarizeni,
+                )
+                for datum, zacatek in ((vcera - timedelta(days=1), time(23, 45)), (vcera, time(0, 15)))
+            ]
+
+        mapa = build_mapa_vyroby(timezone.now())
+        predehrev_na_mape, pec_na_mape = (rada[0] for rada in mapa['rady_pracovist'])
+        self.assertEqual([karta['krok'] for karta in predehrev_na_mape['sarze']], kroky[predehrev.pk])
+        drivejsi, pozdejsi = kroky[pec.pk]
+        self.assertEqual([karta['krok'] for karta in pec_na_mape['sarze']], [pozdejsi, drivejsi])
+
+        html = render_to_string('orders/partials/mapa_vyroby_pracoviste.html', {
+            'pracoviste': [predehrev_na_mape, pec_na_mape],
+        })
+        oddeleni = '<hr class="mapa-oddeleni-sarzi">'
+        self.assertEqual(html.count(oddeleni), 1)
+        self.assertLess(html.index(f'id="mapa-krok-{pozdejsi.pk}"'), html.index(oddeleni))
+        self.assertLess(html.index(oddeleni), html.index(f'id="mapa-krok-{drivejsi.pk}"'))
 
     def test_empty_batch_and_batch_with_shipped_crate_are_hidden_between_steps(self):
         pec = Zarizeni.objects.create(
@@ -239,7 +282,7 @@ class MapaVyrobyTests(ViewsTestBase):
 
         mapa = build_mapa_vyroby(timezone.now())
 
-        self.assertEqual([karta['krok'] for karta in mapa['mezi_kroky']], [zobrazeny_krok])
+        self.assertEqual([karta['krok'] for karta in mapa['stoly_po_kaleni']], [zobrazeny_krok])
         self.assertEqual(mapa['bedny_bez_umisteni'], [samostatne_zobrazena])
 
     def test_partial_transfer_only_moves_copied_contents_to_new_workplace(self):
@@ -267,6 +310,8 @@ class MapaVyrobyTests(ViewsTestBase):
 
         self.assertEqual(mapa['nakladani'][0]['sarze'][0]['bedny'], [left_at_loading])
         self.assertEqual(mapa['rady_pracovist'][1][0]['sarze'][0]['bedny'], [with_transfer])
+        self.assertEqual(mapa['stoly_pred_kalenim'], [])
+        self.assertEqual(mapa['stoly_po_kaleni'], [])
         self.assertEqual(mapa['bedny_bez_umisteni'], [])
 
     def test_batch_cards_follow_current_crate_locations(self):
@@ -294,8 +339,53 @@ class MapaVyrobyTests(ViewsTestBase):
 
         mapa = build_mapa_vyroby(timezone.now())
 
-        self.assertEqual([karta['bedny'] for karta in mapa['mezi_kroky']], [[aktivni_bedna]])
+        self.assertEqual([karta['bedny'] for karta in mapa['stoly_po_kaleni']], [[aktivni_bedna]])
         self.assertEqual([karta['bedny'] for karta in mapa['rady_pracovist'][1][0]['sarze']], [[]])
         self.assertEqual(self._zona(mapa, 'kontrola', 'Zpracování – ke kontrole'), [bedna_ke_kontrole])
         self.assertEqual(self._zona(mapa, 'kontrola', 'Pozastaveno'), [pozastavena_bedna])
         self.assertEqual(mapa['bedny_bez_umisteni'], [])
+
+    def test_benches_use_furnace_steps_of_current_batch(self):
+        predehrev = Zarizeni.objects.create(
+            kod_zarizeni='PREDEHREV', nazev_zarizeni='Předehřev',
+            zkraceny_nazev_zarizeni='Předehřev', typ_zarizeni=TypZarizeniChoice.PREDEHREV,
+        )
+        pec = Zarizeni.objects.create(
+            kod_zarizeni='TQF_XL2', nazev_zarizeni='TQF XL 2',
+            zkraceny_nazev_zarizeni='TQF XL 2', typ_zarizeni=TypZarizeniChoice.VICEUCELOVKA,
+        )
+        vcera = timezone.localdate() - timedelta(days=1)
+        bedna_pred = self._bedna(StavBednyChoice.DO_ZPRACOVANI)
+        bedna_po = self._bedna(StavBednyChoice.DO_ZPRACOVANI)
+
+        # Vruty ze stejné bedny byly dříve v jiné šarži.
+        puvodni = Sarze.objects.create(datum_zalozeni=vcera, stav_sarze=StavSarzeChoice.UKONCENA)
+        starsi_kaleni = SarzeKrok.objects.create(
+            sarze=puvodni, poradi=1, datum=vcera, zacatek=time(6), konec=time(7), zarizeni=pec,
+        )
+        SarzeKrokBedna.objects.create(krok=starsi_kaleni, bedna=bedna_pred, patro=1)
+
+        sarze_pred = Sarze.objects.create(datum_zalozeni=vcera, stav_sarze=StavSarzeChoice.NALOZENA)
+        krok_pred = SarzeKrok.objects.create(
+            sarze=sarze_pred, poradi=1, datum=vcera, zacatek=time(8), konec=time(9), zarizeni=predehrev,
+        )
+        SarzeKrokBedna.objects.create(krok=krok_pred, bedna=bedna_pred, patro=1)
+
+        sarze_po = Sarze.objects.create(datum_zalozeni=vcera, stav_sarze=StavSarzeChoice.NALOZENA)
+        krok_pec = SarzeKrok.objects.create(
+            sarze=sarze_po, poradi=1, datum=vcera, zacatek=time(9), konec=time(10), zarizeni=pec,
+        )
+        posledni_krok = SarzeKrok.objects.create(
+            sarze=sarze_po, poradi=2, datum=vcera, zacatek=time(10), konec=time(11), zarizeni=predehrev,
+        )
+        for krok in (krok_pec, posledni_krok):
+            SarzeKrokBedna.objects.create(krok=krok, bedna=bedna_po, patro=1)
+
+        mapa = build_mapa_vyroby(timezone.now())
+
+        self.assertEqual(mapa['stoly_pred_kalenim'], [
+            {'krok': krok_pred, 'bedny': [bedna_pred], 'mimo_db': []},
+        ])
+        self.assertEqual(mapa['stoly_po_kaleni'], [
+            {'krok': posledni_krok, 'bedny': [bedna_po], 'mimo_db': []},
+        ])

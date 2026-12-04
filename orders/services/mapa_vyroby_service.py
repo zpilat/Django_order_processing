@@ -126,6 +126,10 @@ def _karta_sarze(krok, polozky, rozpracovane_bedny):
 def _zarazeni_sarzi(now, rozpracovane_bedny):
     mistni_cas = timezone.localtime(now)
     zahajeno = Q(datum__lt=mistni_cas.date()) | Q(datum=mistni_cas.date(), zacatek__lte=mistni_cas.time())
+    dokoncene_kaleni = Q(zarizeni__typ_zarizeni=TypZarizeniChoice.VICEUCELOVKA) & (
+        Q(datum_konce__lt=mistni_cas.date())
+        | Q(datum_konce=mistni_cas.date(), konec__lte=mistni_cas.time())
+    )
     expedovane_bedny = SarzeKrokBedna.objects.filter(
         krok__sarze_id=OuterRef('pk'), bedna__stav_bedny=StavBednyChoice.EXPEDOVANO,
     )
@@ -136,6 +140,7 @@ def _zarazeni_sarzi(now, rozpracovane_bedny):
         SarzeKrok.objects.filter(zahajeno)
         .exclude(sarze__stav_sarze__in=(StavSarzeChoice.UKONCENA, StavSarzeChoice.ZRUSENA))
         .select_related('zarizeni')
+        .annotate(dokoncene_kaleni=dokoncene_kaleni)
         .prefetch_related(
             Prefetch('sarze', queryset=sarze_pro_mapu),
             Prefetch('krok_bedny', queryset=SarzeKrokBedna.objects.order_by('patro', 'pk')),
@@ -144,7 +149,7 @@ def _zarazeni_sarzi(now, rozpracovane_bedny):
     )
     nakladani = {cislo: [] for cislo in range(6, 0, -1)}
     podle_zarizeni = defaultdict(list)
-    mezi_kroky = []
+    stoly = {False: [], True: []}
     bedny_v_sarzich = set()
 
     for _, skupina in groupby(kroky, attrgetter('sarze_id')):
@@ -170,33 +175,41 @@ def _zarazeni_sarzi(now, rozpracovane_bedny):
             karta = _karta_sarze(posledni, posledni.krok_bedny.all(), rozpracovane_bedny)
             if not karta['bedny'] and not karta['mimo_db']:
                 continue
-            mezi_kroky.append(karta)
+            po_kaleni = any(krok.dokoncene_kaleni for krok in kroky_sarze)
+            stoly[po_kaleni].append(karta)
             otevrene = [karta]
         for karta in otevrene:
             bedny_v_sarzich.update(bedna.pk for bedna in karta['bedny'])
 
-    pracoviste_podle_kodu = {
-        zarizeni.kod_zarizeni: {
-            'id': f'zarizeni-{zarizeni.pk}',
+    pracoviste_podle_kodu = {}
+    for zarizeni in Zarizeni.objects.order_by('kod_zarizeni'):
+        sarze = podle_zarizeni[zarizeni.pk]
+        viceucelova_pec = zarizeni.typ_zarizeni == TypZarizeniChoice.VICEUCELOVKA
+        if viceucelova_pec:
+            sarze.sort(
+                key=lambda karta: (karta['krok'].datum, karta['krok'].zacatek, karta['krok'].pk),
+                reverse=True,
+            )
+        pracoviste_podle_kodu[zarizeni.kod_zarizeni] = {
             'nazev': zarizeni.zkraceny_nazev_zarizeni,
-            'sarze': podle_zarizeni[zarizeni.pk],
+            'sarze': sarze,
+            'viceucelova_pec': viceucelova_pec,
         }
-        for zarizeni in Zarizeni.objects.order_by('kod_zarizeni')
-    }
     rady = [
         [pracoviste_podle_kodu.pop(kod) for kod in rada if kod in pracoviste_podle_kodu]
         for rada in RADY_PRACOVIST
     ]
     return {
         'nakladani': [
-            {'id': f'nakladani-{cislo}', 'nazev': str(cislo), 'sarze': sarze}
+            {'nazev': str(cislo), 'sarze': sarze}
             for cislo, sarze in nakladani.items()
         ],
         'rady_pracovist': rady,
         'dalsi_pracoviste': [
             pracoviste for pracoviste in pracoviste_podle_kodu.values() if pracoviste['sarze']
         ],
-        'mezi_kroky': mezi_kroky,
+        'stoly_pred_kalenim': stoly[False],
+        'stoly_po_kaleni': stoly[True],
     }, bedny_v_sarzich
 
 
