@@ -10,6 +10,7 @@ from django.test import RequestFactory, override_settings
 from django.urls import reverse
 
 from orders.choices import StavBednyChoice as State, UvolneniKontrolyChoice as Release, TypZkouskyChoice as Test
+from orders.choices import VysledekKontrolyChoice as Result
 from orders.models import Bedna, KontrolaBedny, MereniBedny
 from orders.services.kontrolori_prehled_service import (
     build_kontrolori_prehled, DOKONCENI_KONTROLY_REASON, RUCNI_ZKONTROLOVANO_REASON,
@@ -125,6 +126,51 @@ class KontroloriPrehledTests(KontrolaBednyTestBase):
         self.assertEqual(report['resolved'], 2)
         self.assertEqual(report['summary'][0]['user_id'], self.finisher.pk)
         self.assertEqual(report['summary'][0]['resolved'], 2)
+
+    def test_atypical_release_with_only_cleanliness_and_storage_is_not_counted(self):
+        self.event(Bedna, '2026-11-01T08:00', State.PRIJATO, kind='+')
+        self.event(Bedna, '2026-11-01T09:00', State.ZKONTROLOVANO, atypicky_prubeh=True)
+        self.event(KontrolaBedny, '2026-11-01T09:00', Release.NESHODA, kind='+')
+        self.event(KontrolaBedny, '2026-11-02T09:00', Release.UVOLNENO, user=self.finisher.pk,
+                   cistota=Result.OK, ulozeni=Result.OK)
+        self.measurement(Test.OHYB, '2026-11-03T09:00')
+        self.event(Bedna, '2026-11-04T09:00', State.K_EXPEDICI, atypicky_prubeh=False)
+
+        report = self.report()
+        self.assertEqual(report['resolved'], 0)
+        self.assertEqual(report['summary'], [])
+        self.assertTrue(all(day['resolved'] == 0 for day in report['days']))
+
+    def test_atypical_release_counts_measurements_present_at_the_time_of_release(self):
+        self.event(Bedna, '2026-11-01T08:00', State.ZKONTROLOVANO, kind='+', atypicky_prubeh=True)
+        self.event(KontrolaBedny, '2026-11-01T09:00', Release.NESHODA, kind='+')
+        measurement = self.measurement(Test.OHYB, '2026-11-01T10:00')
+        self.event(KontrolaBedny, '2026-11-02T10:00', Release.UVOLNENO, user=self.finisher.pk)
+        self.event(KontrolaBedny, '2026-11-03T10:00', Release.NESHODA)
+        self.rewrite(measurement, '2026-11-03T11:00', delete=True)
+        self.event(KontrolaBedny, '2026-11-04T10:00', Release.UVOLNENO)
+
+        report = self.report()
+        self.assertEqual(report['resolved'], 1)
+        self.assertEqual([row['user_id'] for row in report['summary']], [self.finisher.pk])
+        self.assertEqual([day['date'] for day in report['days'] if day['resolved']], [date(2026, 11, 2)])
+
+    def test_atypical_release_counts_reasons_from_the_same_nonconformity(self):
+        self.event(Bedna, '2026-11-01T08:00', State.ZKONTROLOVANO, kind='+', atypicky_prubeh=True)
+        self.event(KontrolaBedny, '2026-11-01T09:00', Release.NESHODA, kind='+', neshoda_jine=True)
+        self.event(KontrolaBedny, '2026-11-01T09:00', Release.NESHODA)
+        self.event(KontrolaBedny, '2026-11-01T09:00', Release.UVOLNENO, user=self.finisher.pk)
+        self.event(KontrolaBedny, '2026-11-01T09:00', Release.NESHODA)
+        self.event(KontrolaBedny, '2026-11-02T09:00', Release.UVOLNENO)
+        self.event(KontrolaBedny, '2026-11-02T10:00', Release.NESHODA)
+        self.event(KontrolaBedny, '2026-11-03T09:00', Release.UVOLNENO_S_ODCHYLKOU,
+                   user=self.finisher.pk, neshoda_chyba_v_procesu=True)
+
+        report = self.report()
+        self.assertEqual(report['resolved'], 2)
+        self.assertEqual([row['user_id'] for row in report['summary']], [self.finisher.pk])
+        self.assertEqual([day['date'] for day in report['days'] if day['resolved']],
+                         [date(2026, 11, 3), date(2026, 11, 1)])
 
     def test_equal_timestamps_are_ordered_by_history_id(self):
         self.event(Bedna, '2026-11-01T09:00', State.ZAKALENO, kind='+')

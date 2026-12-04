@@ -431,11 +431,13 @@ Sloupce kontrolorů zahrnují každého uživatele, který má v období alespo�
 | Ukazatel | Pravidlo započtení |
 | --- | --- |
 | **Dokončené kontroly beden** | Každé skutečné dokončení tlačítkem **Dokončit kontrolu bedny**, tedy úspěšný přechod **Zakaleno → Zkontrolováno**. Počítá se i výsledek Neshoda a opakované dokončení stejné bedny, i ve stejný den. Den a autor pocházejí z příslušného záznamu dokončení, nikoli založení kontroly nebo měření. |
-| **Vyřešené neshody** | Každý skutečný přechod **Neshoda → Uvolněno / Uvolněno QS s odchylkou**. Den a autor pocházejí z tohoto přechodu. Jedna bedna může mít po návratu do Neshody více započtených vyřešení, i ve stejný den. |
+| **Vyřešené neshody** | Skutečný přechod **Neshoda → Uvolněno / Uvolněno QS s odchylkou**. U atypických beden se započítá, pokud bylo při uvolnění uložené měření nebo byl u dané neshody zaznamenán důvod. Den a autor pocházejí z přechodu. Jedna bedna může mít po návratu do Neshody více započtených vyřešení, i ve stejný den. |
 
 Přehled měří počet dokončených kontrol, nikoli počet různých beden. Po návratu bedny do výroby a novém dokončení ze Zakaleno na Zkontrolováno se započítá další kontrola podle dne a autora nového dokončení. Platí to i vícekrát ve stejný den nebo pokud předchozí dokončení leží mimo posledních 30 dní. Například pondělní kontrola a nová čtvrteční kontrola po opakovaném zpracování znamenají dvě dokončené kontroly.
 
-Samotný návrat z K expedici na Zkontrolováno, opakované uložení ani oprava výsledků kontroly počet nezvyšují. Založení kontroly, zápis měření, uložení rozhodnutí bez dokončení a neúspěšné potvrzení nejsou dokončením. Automatický převod **Přijato → Zkontrolováno** při zahájení atypického průběhu se nepočítá; pozdější vyřešení jeho Neshody ano.
+Samotný návrat z K expedici na Zkontrolováno, opakované uložení ani oprava výsledků kontroly počet nezvyšují. Založení kontroly, zápis měření, uložení rozhodnutí bez dokončení a neúspěšné potvrzení nejsou dokončením. Automatický převod **Přijato → Zkontrolováno** při zahájení atypického průběhu se do dokončených kontrol nepočítá.
+
+U atypické bedny může převod založit počáteční Neshodu bez důvodu, například při přeposlání bedny do zinkovny. Pokud při uvolnění chybí měření i důvod dané neshody, samotné vyplnění Čistoty a Uložení počet vyřešených neshod nezvyšuje. Posuzuje se příznak atypického průběhu a existence měření v okamžiku uvolnění. Důvod se hledá v historii dané neshody včetně záznamu uvolnění.
 
 Samotná změna Uvolněno na QS s odchylkou nebo naopak ani uložení poznámky nezvyšuje počet vyřešených neshod. Počítají se přechody rozhodnutí v historii kontroly, nikoli počet snapshotů Evidence neshod nebo jednotlivých důvodů. Jedno uvolnění bedny s více důvody znamená jedno vyřešení.
 

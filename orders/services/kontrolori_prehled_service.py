@@ -4,12 +4,12 @@ from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
-from django.db.models import Count, Q
-from django.db.models.functions import TruncDate
+from django.db.models import Count, Exists, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 
 from orders.choices import StavBednyChoice, UvolneniKontrolyChoice
-from orders.models import Bedna, KontrolaBedny
+from orders.models import Bedna, KontrolaBedny, MereniBedny
 from orders.services.history_service import history_transitions_to_qs
 from orders.services.kontrolori_casy_service import build_kontrolori_casy
 
@@ -21,6 +21,47 @@ REPORT_TIMEZONE = ZoneInfo('Europe/Prague')
 
 def _empty_counts():
     return {'completed': 0, 'resolved': 0, 'estimated_seconds': 0}
+
+
+def _counted_resolutions():
+    neshoda = UvolneniKontrolyChoice.NESHODA
+    resolutions = history_transitions_to_qs(
+        model=KontrolaBedny, field_name='uvolneni',
+        target_value=(UvolneniKontrolyChoice.UVOLNENO, UvolneniKontrolyChoice.UVOLNENO_S_ODCHYLKOU),
+    ).filter(previous_field_value=neshoda)
+    crate_at_release = Bedna.history.filter(
+        id=OuterRef('bedna_id'), history_date__lte=OuterRef('history_date'),
+    ).order_by('-history_date', '-history_id')
+
+    reason_recorded = Q()
+    for field in KontrolaBedny.NESHODA_FIELDS:
+        reason_recorded |= Q(**{field: True})
+    # Poslední důvod v Neshodě se počítá jen od posledního rozhodnutí mimo Neshodu.
+    last_reason_or_other_decision = KontrolaBedny.history.filter(id=OuterRef('id')).filter(
+        Q(history_date__lt=OuterRef('history_date'))
+        | Q(history_date=OuterRef('history_date'), history_id__lt=OuterRef('history_id')),
+        reason_recorded | ~Q(uvolneni=neshoda),
+    ).order_by('-history_date', '-history_id')
+
+    later_measurement_record = MereniBedny.history.filter(
+        id=OuterRef('id'), history_date__lte=OuterRef(OuterRef('history_date')),
+    ).filter(
+        Q(history_date__gt=OuterRef('history_date'))
+        | Q(history_date=OuterRef('history_date'), history_id__gt=OuterRef('history_id')),
+    )
+    measurements_at_release = MereniBedny.history.filter(
+        kontrola_id=OuterRef('id'), history_date__lte=OuterRef('history_date'),
+    ).exclude(history_type='-').filter(~Exists(later_measurement_record))
+
+    return resolutions.alias(
+        atypical_at_release=Coalesce(Subquery(crate_at_release.values('atypicky_prubeh')[:1]), False),
+        last_reason_or_other_status=Subquery(last_reason_or_other_decision.values('uvolneni')[:1]),
+    ).filter(
+        Q(atypical_at_release=False)
+        | Q(last_reason_or_other_status=neshoda)
+        | reason_recorded
+        | Q(Exists(measurements_at_release)),
+    )
 
 
 def build_kontrolori_prehled(*, today=None):
@@ -38,10 +79,7 @@ def build_kontrolori_prehled(*, today=None):
         | Q(history_change_reason__isnull=True)
         | Q(history_change_reason='')
     )
-    resolutions = history_transitions_to_qs(
-        model=KontrolaBedny, field_name='uvolneni',
-        target_value=(UvolneniKontrolyChoice.UVOLNENO, UvolneniKontrolyChoice.UVOLNENO_S_ODCHYLKOU),
-    ).filter(previous_field_value=UvolneniKontrolyChoice.NESHODA)
+    resolutions = _counted_resolutions()
 
     daily_counts = {}
     totals = {}

@@ -49,7 +49,7 @@ Nadpis každého postranního filtru zobrazuje vybranou hodnotu, například **D
 
 **Přehled neshod** (`/prehled-neshod/`) nadále obsahuje pouze aktuálně neshodné bedny. **Evidence neshod** zachovává i případy již uvolněných beden.
 
-**Přehled kontrolorů** (`/prehled-kontroloru/`) zobrazuje za posledních 30 kalendářních dní včetně dneška také počet **vyřešených neshod** za autora a den přechodu Neshoda → Uvolněno / Uvolněno QS s odchylkou. Počítá změny rozhodnutí v historii kontroly, nikoli jednotlivé důvody nebo snapshoty této evidence. Opakované vyřešení po návratu do Neshody se započítá znovu. Pravidla jsou v [manuálu přehledů](manual_prehledy_a_ukazatele.md#14-přehled-kontrolorů).
+**Přehled kontrolorů** (`/prehled-kontroloru/`) zobrazuje za posledních 30 kalendářních dní včetně dneška počet **vyřešených neshod** podle autora a dne přechodu Neshoda → Uvolněno / Uvolněno QS s odchylkou. U atypické bedny se přechod započítá, pokud měla při uvolnění uložené měření nebo byl u dané neshody zaznamenán důvod. Každý přechod splňující podmínky se počítá jednou i při více důvodech nebo snapshotech. Pravidla jsou v [manuálu přehledů](manual_prehledy_a_ukazatele.md#14-přehled-kontrolorů).
 
 ## 4. Oprávnění a rozsah první verze
 
