@@ -3045,7 +3045,7 @@ class BednaAdmin(HistoryViewOnlyAdmin):
     form = BednaAdminForm
 
     # Parametry pro zobrazení detailu v administraci (použijeme get_fieldsets)
-    readonly_fields = ('cislo_bedny', 'get_obsah_ca', 'get_obsah_p', 'get_obsah_zn', 'cena_za_kg', 'cena_za_bednu', 'cena_rovnani_za_kg', 'cena_rovnani_za_bednu',
+    readonly_fields = ('cislo_bedny', 'atypicky_prubeh', 'get_obsah_ca', 'get_obsah_p', 'get_obsah_zn', 'cena_za_kg', 'cena_za_bednu', 'cena_rovnani_za_kg', 'cena_rovnani_za_bednu',
                        'cena_tryskani_za_kg', 'cena_tryskani_za_bednu', 'get_notifikace', 'get_pohyb_v_sarzich', 'get_mereni_bedny')
     autocomplete_fields = ('zakazka',)
 
@@ -3934,8 +3934,6 @@ class BednaAdmin(HistoryViewOnlyAdmin):
         """
         current_readonly_fields = list(super().get_readonly_fields(request, obj))
         added_readonly_fields = []
-        if not request.user.has_perm('orders.mark_bedna_atypicky_prubeh'):
-            current_readonly_fields.append('atypicky_prubeh')
         if obj and obj.stav_bedny == StavBednyChoice.NEPRIJATO:
             # Uživatel bez change_neprijata_bedna může upravit pouze poznámku, pokud má speciální oprávnění.
             if (not request.user.has_perm('orders.change_neprijata_bedna')

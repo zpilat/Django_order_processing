@@ -269,40 +269,36 @@ class AtypickyPrubehTests(KontrolaBednyTestBase):
         self.assertFalse(self.bedna.atypicky_prubeh)
         self.assertFalse(KontrolaBedny.objects.exists())
 
-    def test_manual_flag_is_readonly_without_permission_and_forged_posts_are_ignored(self):
-        self.user.is_superuser = False
-        self.user.save()
-        self.user.user_permissions.add(Permission.objects.get(codename='change_bedna'))
+    def test_atypical_flag_is_readonly_for_all_admin_roles(self):
+        change_permission = Permission.objects.get(codename='change_bedna')
+        conversion_permission = Permission.objects.get(codename='mark_bedna_atypicky_prubeh')
         url = reverse('admin:orders_bedna_change', args=[self.bedna.pk])
-        for initial in (False, True):
-            with self.subTest(initial=initial):
-                self.qs.update(atypicky_prubeh=initial)
-                page = self.client.get(url)
-                form = page.context['adminform'].form
-                self.assertNotIn('atypicky_prubeh', form.fields)
-                data = self.admin_payload(form)
-                result = self.client.post(url, {**data, 'atypicky_prubeh': str(not initial), '_save': 'Uložit'})
-                self.assertEqual(result.status_code, 302)
-                self.bedna.refresh_from_db()
-                self.assertEqual(self.bedna.atypicky_prubeh, initial)
+        roles = (
+            ('editor', False, [change_permission]),
+            ('converter', False, [change_permission, conversion_permission]),
+            ('superuser', True, []),
+        )
+        for role, is_superuser, permissions in roles:
+            self.user.is_superuser = is_superuser
+            self.user.save(update_fields=['is_superuser'])
+            self.user.user_permissions.set(permissions)
+            for initial in (False, True):
+                with self.subTest(role=role, initial=initial):
+                    self.qs.update(atypicky_prubeh=initial)
+                    admin_form = self.client.get(url).context['adminform']
+                    self.assertIn('atypicky_prubeh', admin_form.readonly_fields)
+                    self.assertNotIn('atypicky_prubeh', admin_form.form.fields)
+                    data = self.admin_payload(admin_form.form)
+                    result = self.client.post(url, {**data, 'atypicky_prubeh': str(not initial), '_save': 'Uložit'})
+                    self.assertEqual(result.status_code, 302)
+                    self.bedna.refresh_from_db()
+                    self.assertEqual(self.bedna.atypicky_prubeh, initial)
 
-    def test_manual_flag_can_be_changed_with_permission(self):
-        self.user.is_superuser = False
-        self.user.save()
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=(
-            'change_bedna', 'mark_bedna_atypicky_prubeh',
-        )))
-        url = reverse('admin:orders_bedna_change', args=[self.bedna.pk])
-        for value in (True, False):
-            with self.subTest(value=value):
-                page = self.client.get(url)
-                form = page.context['adminform'].form
-                self.assertIn('atypicky_prubeh', form.fields)
-                data = self.admin_payload(form)
-                result = self.client.post(url, {**data, 'atypicky_prubeh': str(value), '_save': 'Uložit'})
-                self.assertEqual(result.status_code, 302)
-                self.bedna.refresh_from_db()
-                self.assertEqual(self.bedna.atypicky_prubeh, value)
+    def test_atypical_flag_is_readonly_when_adding_a_crate(self):
+        url = reverse('admin:orders_bedna_add')
+        admin_form = self.client.get(url).context['adminform']
+        self.assertIn('atypicky_prubeh', admin_form.readonly_fields)
+        self.assertNotIn('atypicky_prubeh', admin_form.form.fields)
 
     def test_paused_crate_is_not_converted(self):
         self.bedna.pozastaveno = True

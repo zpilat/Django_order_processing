@@ -61,7 +61,7 @@ Původní akce **Změnit stav bedny z PŘIJATO rovnou do ZAKALENO (při reklamac
 
 Akce je společná transakce pro celý výběr. Při nepřípustné bedně nebo chybě se nepřevede žádná. Existující kontroly a měření nepřepisuje. Změny mají historii s autorem a vznikne počáteční snapshot neshody. Reset stavů a fakturace se neopakuje při dalším ukládání kontroly.
 
-Samostatné oprávnění pro atypický průběh vyžaduje také ruční změna příznaku v detailu bedny; bez něj je pouze pro čtení. Migrace 0251 ho vytvoří, ale žádné skupině ani uživateli ho automaticky nepřidělí. Toto právo nenahrazuje kontrolorské oprávnění pro měření, uvolnění a dokončení kontroly. Podrobnosti jsou v [přehledu oprávnění](manual_role_a_opravneni.md).
+Pole **Atypický průběh** je v detailu i při založení bedny pro všechny pouze pro čtení. Příznak se nastavuje akcí **Převést na atypický průběh, označit zkontrolováno s neshodou**. Pro měření, uvolnění a dokončení kontroly je potřeba kontrolorské oprávnění. Podrobnosti jsou v [přehledu oprávnění](manual_role_a_opravneni.md).
 
 Provozní úprava atypické bedny v Neshodě v adminu nepotvrzuje měření ani nepřepočítává technologické stavy; případné čekající potvrzení zůstává aktivní. V seznamu se úplnost kontroly neověřuje u nezměněných řádků, které se neukládají. Rozpracovaná nebo starší kontrola u takového řádku neblokuje uložení změn jiných beden. U změněné běžné bedny se dosavadní podmínky kontroly ověřují dál.
 

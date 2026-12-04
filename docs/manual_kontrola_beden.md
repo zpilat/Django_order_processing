@@ -10,7 +10,7 @@ Bedna s příznakem **Atypický průběh** má v záhlaví upozornění. Použí
 
 Tisk certifikátu 3.1 výdeje SPX zahrnuje pouze běžné bedny. Podmínky tisku popisuje [manuál kamionů](manual_kamion.md#certifikát-31-výdeje-spx-z-měření-beden).
 
-Převod a ruční změna příznaku v adminu vyžadují samostatné `orders.mark_bedna_atypicky_prubeh` vedle běžných administračních práv. Samotné toto oprávnění neumožňuje měřit ani ukládat výstupní kontrolu; k tomu je dál nutné `orders.mark_bedna_zkontrolovano`.
+Převod vyžaduje `orders.mark_bedna_atypicky_prubeh` a `orders.change_bedna`. Pole **Atypický průběh** se v detailu bedny všem zobrazuje pouze pro čtení. Pro měření a ukládání výstupní kontroly je potřeba `orders.mark_bedna_zkontrolovano`.
 
 - Tvrdost povrchu a jádra lze zadávat i u beden, které nejsou vybrané běžnými pravidly vzorkování. Stejná podmínka platí pro přehled měření v adminu a pro požadavky i rozsah měření ve vyplněné KKK. Tvrdosti zůstávají nepovinné.
 - Není povinné měření Ohybu, Krutu, Prohybu po TZ ani zadání obou počtů křivých. Je možné zapsat pouze vybrané zkoušky nebo uvolnit bednu bez měření. Prohyb po koulení a po rovnání je dostupný přímo, i bez vstupního prohybu po TZ. Uzamčení vstupního měření po zadání rovnání platí dál.
