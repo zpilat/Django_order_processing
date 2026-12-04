@@ -1,0 +1,9 @@
+{% for skupina in skupiny %}
+  <details id="mapa-zakaznik-{{ oblast }}-{{ skupina.nazev|urlencode:'' }}" class="mapa-skupina" open>
+    <summary class="mapa-zakaznik-nadpis">
+      <strong>{{ skupina.nazev }}</strong>
+      <span>{{ skupina.bedny|length }}</span>
+    </summary>
+    {% include "orders/partials/mapa_vyroby_bedny.html" with bedny=skupina.bedny only %}
+  </details>
+{% endfor %}

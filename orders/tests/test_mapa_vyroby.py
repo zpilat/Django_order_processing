@@ -73,6 +73,8 @@ class MapaVyrobyTests(ViewsTestBase):
         ])
         self.assertEqual(partial.context['prijem'], [{'nazev': 'EUR', 'bedny': [self.b_eur_pr]}])
         self.assertEqual(partial.context['expedice'], [{'nazev': 'EUR', 'bedny': [self.b_vydej]}])
+        self.assertContains(partial, '<details id="mapa-zakaznik-prijem-EUR" class="mapa-skupina" open>', count=1)
+        self.assertContains(partial, '<details id="mapa-zakaznik-expedice-EUR" class="mapa-skupina" open>', count=1)
         self.assertNotContains(partial, reverse('bedna_scan', args=[self.b_abc_ex.cislo_bedny]))
         self.assertContains(partial, reverse('bedna_scan', args=[bez_sarze.cislo_bedny]))
         self.assertNotContains(partial, 'K dořešení')

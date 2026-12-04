@@ -175,12 +175,22 @@
   display: flex;
   justify-content: space-between;
   gap: .25rem;
+}
+
+.mapa-skupina-nadpis,
+.mapa-zakaznik-nadpis {
   overflow-wrap: anywhere;
   color: var(--mapa-text);
   font-size: .79rem;
 }
 
-.mapa-skupina-nadpis span { color: var(--mapa-tlumena); }
+.mapa-skupina-nadpis span,
+.mapa-zakaznik-nadpis span { color: var(--mapa-tlumena); }
+.mapa-zakaznik-nadpis { cursor: pointer; }
+.mapa-zakaznik-nadpis span {
+  float: inline-end;
+  margin-inline-start: .25rem;
+}
 
 .mapa-skupina .mapa-bedny { margin-top: .35rem; }
 

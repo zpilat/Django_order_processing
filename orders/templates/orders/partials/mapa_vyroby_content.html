@@ -20,7 +20,7 @@
       <section class="mapa-podzona" aria-labelledby="mapa-prijem">
         <h3 id="mapa-prijem">Příjem</h3>
         <div class="mapa-skupiny">
-          {% include "orders/partials/mapa_vyroby_skupiny.html" with skupiny=prijem only %}
+          {% include "orders/partials/mapa_vyroby_zakaznici.html" with skupiny=prijem oblast="prijem" only %}
         </div>
       </section>
     </section>
@@ -39,7 +39,7 @@
         <section class="mapa-podzona mapa-expedice" aria-labelledby="mapa-expedice">
           <h3 id="mapa-expedice">K expedici</h3>
           <div class="mapa-skupiny">
-            {% include "orders/partials/mapa_vyroby_skupiny.html" with skupiny=expedice only %}
+            {% include "orders/partials/mapa_vyroby_zakaznici.html" with skupiny=expedice oblast="expedice" only %}
           </div>
         </section>
       </div>

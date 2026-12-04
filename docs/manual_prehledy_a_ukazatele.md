@@ -322,6 +322,8 @@ Do skupin **Hotové operace**, **Čeká jen na zinkování** a **Kontrola po zin
 
 Skupiny **Atypické bedny**, **Pozastaveno**, **Čeká jen na zinkování**, **Kontrola po zinkování** a **K dořešení** se zobrazují při alespoň jedné bedně. **Příjem** a **K expedici** zobrazují jen zákazníky s bednami v dané skupině. Zákazníci v expedici jsou pod sebou a jejich bedny vedle sebe. **Hala 1**, **Hala 3** a **Zinkovna** jsou ve společném sloupci. V **Kontrole** jsou pod sebou **Zpracování – ke kontrole**, **Kontrola – probíhá**, **Neshoda – mimo křivost**, případně **Atypické bedny** a **Pozastaveno**. Bedny každé skupiny se řadí vedle sebe podle dostupné šířky. V **K navezení** a **Navezeno** jsou dvě bedny vedle sebe na široké obrazovce, pokud se současně vejdou sloupce A–J.
 
+V **Příjmu** a **K expedici** jsou seznamy beden při otevření mapy rozbalené. Kliknutím na řádek zákazníka seznam sbalíte nebo znovu rozbalíte. Název zákazníka a počet jeho beden zůstávají vidět.
+
 #### Zařazení šarží
 
 Mapa vychází z kroků šarží, u nichž je evidovaný začátek nejpozději v okamžiku obnovení mapy. Šarže ve stavu **Ukončená** nebo **Zrušená** jsou z výběru vyřazené. Uvedené pracoviště je evidovaný údaj o kroku.
@@ -343,7 +345,7 @@ Otevřený krok má prázdné pole **Konec**. Nejnovější zahájený krok bez 
 
 V kartě šarže se jednou zobrazí číslo každé bedny zařazené podle tabulky do **Haly 2 → pracoviště nebo Odkládací stoly**. Po přechodu na kontrolu nebo do jiné zóny se číslo zobrazí v této zóně. Položky mimo databázi mají uvedené číslo nebo popis a patro. Bedna zařazená do zpracování, která není v obsahu žádné zobrazené šarže, se na **Odkládacích stolech** v prvním řádku zobrazí samostatně.
 
-Mapa se obnovuje přibližně každých 60 sekund a zachovává rozbalení šarží i vodorovný posun v přehledech pozic. Přístup vyžaduje oprávnění k zobrazení beden, kroků šarží a jejich deníku. [Role a oprávnění](manual_role_a_opravneni.md#4-oprávnění-pro-výrobu-a-šarže).
+Mapa se obnovuje přibližně každých 60 sekund a zachovává rozbalení šarží a skupin zákazníků i vodorovný posun v přehledech pozic. Přístup vyžaduje oprávnění k zobrazení beden, kroků šarží a jejich deníku. [Role a oprávnění](manual_role_a_opravneni.md#4-oprávnění-pro-výrobu-a-šarže).
 
 ### Ostatní provozní přehledy
 
