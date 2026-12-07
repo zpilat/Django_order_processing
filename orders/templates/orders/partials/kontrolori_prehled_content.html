@@ -28,7 +28,7 @@
             <td class="text-center text-nowrap">{{ row.estimated_seconds|duration_hms }}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="4" class="text-muted">Za posledních 30 dní nebyly zaznamenány žádné dokončené kontroly, vyřešené neshody ani započtená měření.</td></tr>
+          <tr><td colspan="4" class="text-muted">Za posledních 30 dní nebyly zaznamenány žádné dokončené kontroly beden.</td></tr>
         {% endfor %}
       </tbody>
       <tfoot class="fw-bold">
@@ -95,6 +95,11 @@
   </div>
 </section>
 <aside class="small text-muted mt-3" aria-label="Pravidla přehledu">
+  <p class="mb-2">
+    Zobrazují se pouze pracovníci, kteří za posledních 30 dní dokončili alespoň jednu kontrolu bedny.
+    Samotné vyřešení neshody nebo zápis měření k zařazení nestačí.
+    Denní i celkové součty zahrnují pouze zobrazené pracovníky.
+  </p>
   <p class="mb-2">
     Započítá se každé úspěšné dokončení tlačítkem „Dokončit kontrolu bedny“
     (Zakaleno → Zkontrolováno), i s výsledkem Neshoda. Po návratu bedny do výroby a novém

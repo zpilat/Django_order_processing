@@ -12,9 +12,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from orders.choices import StavBednyChoice, TypZkouskyChoice, UvolneniKontrolyChoice
-from orders.models import KontrolaBedny, MereniBedny, ZaznamNeshody
+from orders.models import Bedna, KontrolaBedny, MereniBedny, ZaznamNeshody
 from orders.services.evidence_neshod_service import zaznamenat_neshodu
-from orders.services.kontrolori_prehled_service import build_kontrolori_prehled
+from orders.services.kontrolori_prehled_service import build_kontrolori_prehled, DOKONCENI_KONTROLY_REASON
 from orders.tests.test_kontrola_bedny import KontrolaBednyTestBase
 
 
@@ -198,6 +198,17 @@ class EvidenceNeshodTests(KontrolaBednyTestBase):
         self.assertRedirects(self.save_decision(
             UvolneniKontrolyChoice.UVOLNENO_S_ODCHYLKOU, neshoda_krut_nizky='on',
         ), self.control_url)
+        report = build_kontrolori_prehled()
+        self.assertEqual(report['resolved'], 0)
+        self.assertEqual(report['summary'], [])
+        crate = Bedna.objects.create(
+            zakazka=self.bedna.zakazka, stav_bedny=StavBednyChoice.ZAKALENO,
+            hmotnost=10, tara=1, mnozstvi=100,
+        )
+        crate.stav_bedny = StavBednyChoice.ZKONTROLOVANO
+        crate._history_user = editor
+        crate._change_reason = DOKONCENI_KONTROLY_REASON
+        crate.save()
         report = build_kontrolori_prehled()
         self.assertEqual(report['resolved'], 1)
         self.assertEqual(report['summary'][0]['user_id'], editor.pk)

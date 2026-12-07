@@ -112,7 +112,12 @@ def build_kontrolori_prehled(*, today=None):
         for user_id, user in users.items()
     }
     names[None] = 'Neznámý uživatel'
-    user_ids = sorted(totals, key=lambda user_id: (user_id is None, names[user_id].casefold(), user_id or 0))
+    # O zařazení do přehledu rozhoduje dokončení kontroly ve stejném období.
+    # Neshody ani samotná měření další pracovníky do přehledu nepřidávají.
+    user_ids = sorted(
+        (user_id for user_id, counts in totals.items() if counts['completed'] > 0),
+        key=lambda user_id: (user_id is None, names[user_id].casefold(), user_id or 0),
+    )
     summary = [{'user_id': user_id, 'name': names[user_id], **totals[user_id]} for user_id in user_ids]
     days = []
     for offset in range(30):

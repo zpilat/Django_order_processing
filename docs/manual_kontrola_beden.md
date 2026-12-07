@@ -274,6 +274,8 @@ Pokud jiný uživatel mezitím změnil kontrolu nebo měření, systém odmítne
 
 ## Denní počty za kontrolory
 
+Přehled zobrazuje pouze pracovníky s alespoň jednou započítanou dokončenou kontrolou bedny za posledních 30 dní. Samotné vyřešení neshody nebo zápis měření k zařazení nestačí. Všechny součty zahrnují pouze zobrazené pracovníky.
+
 V nabídce **PŘEHLEDY → Přehled kontrolorů** najdete souhrn a denní počty za posledních **30 kalendářních dní včetně dneška**. Dokončená kontrola připadne uživateli, který úspěšně stiskne **Dokončit kontrolu bedny** a převede bednu ze Zakaleno na Zkontrolováno, i při výsledku Neshoda. Po návratu do výroby a novém dokončení se stejná bedna započítá znovu, i ve stejný den. Založení kontroly, samotné uložení měření a uvolnění, oprava výsledků ani návrat K expedici → Zkontrolováno tento počet nezvyšují. Vyřešené neshody se počítají podle autora a dne uvolnění. U atypické bedny se uvolnění započítá, pokud měla v tu chvíli uložené měření nebo byl u dané neshody zaznamenán důvod. Podrobná pravidla a omezení starší historie popisuje [Přehled kontrolorů](manual_prehledy_a_ukazatele.md#14-přehled-kontrolorů).
 
 [Bedny](manual_bedna.md) · [Rychlé založení šarže](manual_rychle_zalozeni_sarze.md) · [Zakázky](manual_zakazka.md) · [README](../README.md)
