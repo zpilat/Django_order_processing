@@ -1,6 +1,9 @@
 {% with krok=karta.krok %}
-  <details id="mapa-krok-{{ krok.pk }}" class="mapa-sarze"{% if rozbalit %} open{% endif %}>
-    <summary>Šarže {{ krok.sarze }} <span>krok {{ krok.poradi }}</span></summary>
+  <article id="mapa-krok-{{ krok.pk }}" class="mapa-sarze">
+    <h5 class="mapa-sarze-nadpis">
+      <a href="{% url 'sarze_scan' krok.sarze.cislo_sarze %}">Šarže {{ krok.sarze }}</a>
+      <span>krok {{ krok.poradi }}</span>
+    </h5>
     <div class="mapa-sarze-obsah">
       {% if zobrazit_posledni_pracoviste %}
         <p>Naposledy: {{ krok.zarizeni }}</p>
@@ -16,5 +19,5 @@
         <p class="mapa-tlumene">Bez beden ve zpracování</p>
       {% endif %}
     </div>
-  </details>
+  </article>
 {% endwith %}

@@ -325,13 +325,22 @@
   overflow-wrap: anywhere;
 }
 
-.mapa-sarze summary {
-  cursor: pointer;
+.mapa-sarze-nadpis {
+  margin: 0;
+  font-size: inherit;
   color: var(--mapa-modra);
   font-weight: 700;
 }
 
-.mapa-sarze summary span { color: var(--mapa-tlumena); font-weight: 500; }
+.mapa-sarze-nadpis span { color: var(--mapa-tlumena); font-weight: 500; }
+.mapa-sarze-nadpis a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.mapa-sarze-nadpis a:hover,
+.mapa-sarze-nadpis a:focus-visible { color: #0a58ca; }
+
 .mapa-sarze-obsah { padding-top: .35rem; }
 .mapa-sarze-obsah p { margin: 0 0 .3rem; }
 .mapa-mimo-db { padding-left: 1.1rem; margin: .35rem 0; }

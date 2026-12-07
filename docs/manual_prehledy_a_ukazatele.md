@@ -335,7 +335,7 @@ Mapa vychází z kroků šarží, u nichž je evidovaný začátek nejpozději v
 | **Další pracoviště** | Otevřený krok přiřazený k pracovišti mimo zakreslená místa nebo nakládání bez přiřazeného čísla 1–6. |
 | **Hala 2 → Odkládací stoly** | Šarže má zahájený a ukončený krok, ale nemá žádný otevřený krok s aktuálním obsahem. Karta uvádí poslední evidované pracoviště pod popiskem **Naposledy** a obsah posledního zahájeného kroku. Prázdné šarže, šarže typu **Železo** a šarže s alespoň jednou expedovanou bednou kdekoli v deníku se z této skupiny vynechávají. Karta se zobrazí, pokud má poslední krok alespoň jednu bednu ve zpracování nebo položku mimo databázi. |
 
-Pracoviště jsou ve třech řadách. V první jsou **Odkládací stoly - šarže před kalením** vedle Předehřevu, KW1 a KW2. **Odkládací stoly - šarže po kalení** zabírají celý druhý řádek. Ostatní zakreslená zařízení jsou ve třetí řadě. Pracoviště s otevřenou šarží je zvýrazněné. Karty nakládání a pracovišť rostou podle obsahu rozbalených šarží. V každém řádku se karty výškou přizpůsobí nejvyšší kartě a celý obsah se zobrazí přímo na stránce. Na odkládacích stolech se karty řadí do stejně širokých sloupců včetně neúplného posledního řádku. Světle modré podbarvení označuje stoly před kalením a světle okrové stoly po kalení. Čísla beden si zachovávají barvy zákazníků.
+Pracoviště jsou ve třech řadách. V první jsou **Odkládací stoly - šarže před kalením** vedle Předehřevu, KW1 a KW2. **Odkládací stoly - šarže po kalení** zabírají celý druhý řádek. Ostatní zakreslená zařízení jsou ve třetí řadě. Pracoviště s otevřenou šarží je zvýrazněné. Obsah šarží je vidět přímo v kartách, které rostou podle obsahu a v řádku se výškou přizpůsobí nejvyšší kartě. Kliknutím na nadpis šarže, například **Šarže S01814**, otevřete její deník. Na odkládacích stolech se karty řadí do stejně širokých sloupců včetně neúplného posledního řádku. Světle modré podbarvení označuje stoly před kalením a světle okrové stoly po kalení. Čísla beden si zachovávají barvy zákazníků.
 
 Celá karta šarže na odkládacích stolech patří **po kalení**, pokud šarže má krok na zařízení typu **Víceúčelová pec** (TQF XL1 nebo TQF XL2) s koncem nejpozději v okamžiku obnovení mapy. Jinak patří **před kalení**.
 
@@ -345,7 +345,7 @@ Otevřený krok má prázdné pole **Konec**. Nejnovější zahájený krok bez 
 
 V kartě šarže se jednou zobrazí číslo každé bedny zařazené podle tabulky do **Haly 2 → pracoviště nebo Odkládací stoly**. Po přechodu na kontrolu nebo do jiné zóny se číslo zobrazí v této zóně. Položky mimo databázi mají uvedené číslo nebo popis a patro. Bedna zařazená do zpracování, která není v obsahu žádné zobrazené šarže, se na **Odkládacích stolech** v prvním řádku zobrazí samostatně.
 
-Mapa se obnovuje přibližně každých 60 sekund a zachovává rozbalení šarží a skupin zákazníků i vodorovný posun v přehledech pozic. Přístup vyžaduje oprávnění k zobrazení beden, kroků šarží a jejich deníku. [Role a oprávnění](manual_role_a_opravneni.md#4-oprávnění-pro-výrobu-a-šarže).
+Mapa se obnovuje přibližně každých 60 sekund a zachovává rozbalení skupin zákazníků i vodorovný posun v přehledech pozic. Přístup vyžaduje oprávnění k zobrazení beden, kroků šarží a jejich deníku. [Role a oprávnění](manual_role_a_opravneni.md#4-oprávnění-pro-výrobu-a-šarže).
 
 ### Ostatní provozní přehledy
 

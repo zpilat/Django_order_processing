@@ -5,7 +5,7 @@
       {% if stroj.viceucelova_pec and not forloop.first %}
         <hr class="mapa-oddeleni-sarzi">
       {% endif %}
-      {% include "orders/partials/mapa_vyroby_sarze.html" with karta=karta rozbalit=True only %}
+      {% include "orders/partials/mapa_vyroby_sarze.html" with karta=karta only %}
     {% empty %}
       <span class="mapa-tlumene">Bez otevřené šarže</span>
     {% endfor %}

@@ -4,7 +4,7 @@
   {% if sarze %}
     <div class="mapa-stroje mapa-sarze-na-stolech">
       {% for karta in sarze %}
-        {% include "orders/partials/mapa_vyroby_sarze.html" with karta=karta rozbalit=True zobrazit_posledni_pracoviste=True only %}
+        {% include "orders/partials/mapa_vyroby_sarze.html" with karta=karta zobrazit_posledni_pracoviste=True only %}
       {% endfor %}
     </div>
   {% elif not bedny %}

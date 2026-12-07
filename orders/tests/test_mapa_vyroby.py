@@ -254,6 +254,11 @@ class MapaVyrobyTests(ViewsTestBase):
         self.assertEqual(html.count(oddeleni), 1)
         self.assertLess(html.index(f'id="mapa-krok-{pozdejsi.pk}"'), html.index(oddeleni))
         self.assertLess(html.index(oddeleni), html.index(f'id="mapa-krok-{drivejsi.pk}"'))
+        self.assertNotIn('<details', html)
+        url = reverse('sarze_scan', args=[pozdejsi.sarze.cislo_sarze])
+        self.assertIn(f'<a href="{url}">Šarže {pozdejsi.sarze}</a>', html)
+        self.assertNotIn('Detail šarže', html)
+        self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_empty_batch_and_batch_with_shipped_crate_are_hidden_between_steps(self):
         pec = Zarizeni.objects.create(
