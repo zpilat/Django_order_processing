@@ -307,7 +307,7 @@ Mapa zahrnuje skladové bedny od **Přijato** po **K expedici**. Pro zařazení 
 | **Hala 5 → Tryskání → K tryskání** | Tryskání **Špinavá**. Při současné potřebě tryskání a rovnání má přednost tryskání. Po dokončení rozpracovaného rovnání se špinavá bedna vrátí do této fronty, pokud ji podle předchozích pravidel neurčuje jiná zóna. |
 | **Hala 1 → Atypické bedny** | Příznak **Atypický průběh**, výrobní stav **Zkontrolováno** a kontrola dosud bez rozhodnutí **Uvolněno** nebo **Uvolněno QS s odchylkou**. Patří sem i bedny s počáteční **Neshodou bez důvodu**. Po uvolnění se bedna řídí pravidly další operace. |
 | **Hala 1 → Neshoda – mimo křivost** | Uvolnění výstupní kontroly **Neshoda** s jiným důvodem než samotnou **Křivostí**, případně bez vyplněného důvodu. |
-| **Hala 5 → K rovnání** | Rovnání **Křivá**. Čekající bedny mají vlastní místnost mezi **Rovnáním** a **Tryskáním**. |
+| **Hala 5 → K rovnání** | Rovnání **Křivá**. Čekající bedny mají vlastní část mezi **Rovnáním** a **Tryskáním**. Popisek a počet beden jsou přímo v rámečku se seznamem beden. |
 | **Hala 1 → Zpracování – ke kontrole** | Výrobní stav **Zakaleno** bez uloženého jednotlivého měření, pokud bednu nezařadil některý z předchozích řádků. |
 | **Hala 3 → Zkontrolováno** | Ostatní bedny ve výrobním stavu **Zkontrolováno**. Rozdělení do skupin je uvedeno níže. |
 

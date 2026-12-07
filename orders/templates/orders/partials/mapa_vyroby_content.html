@@ -94,12 +94,10 @@
         </div>
       </section>
       <section class="mapa-podzona" aria-labelledby="mapa-k-rovnani">
-        <h3 id="mapa-k-rovnani" class="mapa-skupina-nadpis">K rovnání <span>{{ k_rovnani|length }}</span></h3>
-        {% if k_rovnani %}
-          <div class="mapa-skupina">
-            {% include "orders/partials/mapa_vyroby_bedny.html" with bedny=k_rovnani only %}
-          </div>
-        {% endif %}
+        <div class="mapa-skupina">
+          <div id="mapa-k-rovnani" class="mapa-skupina-nadpis"><strong>K rovnání</strong> <span>{{ k_rovnani|length }}</span></div>
+          {% include "orders/partials/mapa_vyroby_bedny.html" with bedny=k_rovnani only %}
+        </div>
       </section>
       <section class="mapa-podzona" aria-labelledby="mapa-tryskani">
         <h3 id="mapa-tryskani">Tryskání</h3>

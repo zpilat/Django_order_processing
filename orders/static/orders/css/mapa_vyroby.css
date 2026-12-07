@@ -147,6 +147,19 @@
   font-weight: 700;
 }
 
+.mapa-dokonceni .mapa-podzona {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: .4rem;
+}
+
+.mapa-dokonceni .mapa-podzona h3 { margin-bottom: 0; }
+.mapa-dokonceni .mapa-podzona > :is(.mapa-skupina, .mapa-skupiny) {
+  grid-row: 2;
+  align-self: start;
+}
+
 .mapa-skupiny,
 .mapa-stroje {
   display: flex;
