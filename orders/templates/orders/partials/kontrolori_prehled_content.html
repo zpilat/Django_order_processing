@@ -1,49 +1,29 @@
 {% load custom_filters %}
-<div class="alert kontrolori-banner d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" role="status">
+<header class="dashboard-heading">
   <div>
-    <h1 class="h4 mb-1">Přehled kontrolorů</h1>
-    <p class="mb-0">Posledních 30 dní: {{ kontrolori.start_date|date:"d.m.Y" }} - {{ kontrolori.end_date|date:"d.m.Y" }}</p>
-    <p class="small mb-0">Naposledy aktualizováno {{ current_time|date:"d.m.Y H:i" }}</p>
+    <h1 id="kontrolori-report-title">Přehled kontrolorů</h1>
+    <p>Posledních 30 dní · {{ kontrolori.start_date|date:"d.m.Y" }} – {{ kontrolori.end_date|date:"d.m.Y" }}</p>
   </div>
-  <a class="btn btn-sm kontrolori-refresh" href="{% url 'kontrolori_prehled' %}">Obnovit</a>
-</div>
-<section class="card shadow-sm mb-3" aria-labelledby="kontrolori-souhrn">
-  <div class="card-header kontrolori-section-header"><h2 id="kontrolori-souhrn" class="h6 mb-0">Souhrn za posledních 30 dní</h2></div>
-  <div class="table-responsive">
-    <table class="table table-sm table-striped align-middle mb-0">
-      <thead>
-        <tr>
-          <th scope="col">Kontrolor</th>
-          <th scope="col" class="text-center">Dokončené kontroly beden</th>
-          <th scope="col" class="text-center">Vyřešené neshody</th>
-          <th scope="col" class="text-center">Orientační doba měření (h:mm:ss)</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in kontrolori.summary %}
-          <tr>
-            <th scope="row">{{ row.name }}</th>
-            <td class="text-center">{{ row.completed }}</td>
-            <td class="text-center">{{ row.resolved }}</td>
-            <td class="text-center text-nowrap">{{ row.estimated_seconds|duration_hms }}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="4" class="text-muted">Za posledních 30 dní nebyly zaznamenány žádné dokončené kontroly beden.</td></tr>
-        {% endfor %}
-      </tbody>
-      <tfoot class="fw-bold">
-        <tr>
-          <th scope="row">Celkem</th>
-          <td class="text-center">{{ kontrolori.completed }}</td>
-          <td class="text-center">{{ kontrolori.resolved }}</td>
-          <td class="text-center text-nowrap">{{ kontrolori.estimated_seconds|duration_hms }}</td>
-        </tr>
-      </tfoot>
-    </table>
+  <div class="dashboard-heading-actions">
+    <span class="dashboard-updated"><span class="dashboard-live-dot" aria-hidden="true"></span> Aktualizováno {{ current_time|date:"d.m.Y H:i" }} · obnova po 60 s</span>
+    <a class="btn dashboard-back" href="{% url 'kontrolori_prehled' %}{% if porovnani.selected != 'kontroly' %}?ukazatel={{ porovnani.selected }}{% endif %}">Obnovit</a>
+  </div>
+</header>
+
+<section class="mb-4" aria-labelledby="kontrolori-souhrn">
+  <h2 id="kontrolori-souhrn" class="h6 mb-2">Souhrn za posledních 30 dní</h2>
+  <div class="kontrolori-summary-grid">
+    {% include "orders/partials/kontrolori_summary_card.html" with name="Celkem" row=kontrolori is_total=True only %}
+    {% for row in kontrolori.summary %}
+      {% include "orders/partials/kontrolori_summary_card.html" with name=row.name row=row only %}
+    {% endfor %}
   </div>
 </section>
+
+{% include "orders/partials/kontrolori_comparison_chart.html" with chart=porovnani only %}
+
 <section class="card shadow-sm" aria-labelledby="kontrolori-dny">
-  <div class="card-header kontrolori-section-header"><h2 id="kontrolori-dny" class="h6 mb-0">Denní přehled podle kontrolorů</h2></div>
+  <div class="card-header bg-body py-2 py-sm-3"><h2 id="kontrolori-dny" class="h6 mb-0">Denní přehled podle kontrolorů</h2></div>
   <div class="table-responsive" role="region" aria-labelledby="kontrolori-dny" tabindex="0">
     <table class="table table-sm table-striped align-middle mb-0 kontrolori-table">
       <colgroup span="1"></colgroup>

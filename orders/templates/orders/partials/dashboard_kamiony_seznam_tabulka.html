@@ -1,0 +1,32 @@
+<div class="d-flex justify-content-between align-items-baseline gap-2 mb-2">
+  <h3 id="kamiony-tabulka-{{ table_id }}" class="h6 mb-0" style="color: {% if zobrazit_dl %}#a65319{% else %}#214290{% endif %};">{{ title }}</h3>
+  <span class="small text-body-secondary">Počet kamionů {{ radky|length }}</span>
+</div>
+<div class="table-responsive" tabindex="0" role="region" aria-labelledby="kamiony-tabulka-{{ table_id }}">
+  <table class="table table-sm table-hover align-middle mb-0">
+    <thead class="table-light">
+      <tr class="text-nowrap">
+        <th scope="col" class="text-end" aria-label="Pořadí v měsíci">#</th>
+        <th scope="col">Datum</th>
+        <th scope="col">Kamion č.</th>
+        <th scope="col">Zákazník</th>
+        {% if zobrazit_dl %}<th scope="col">Dodací list</th>{% endif %}
+        <th scope="col" class="text-end">Netto (kg)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for radek in radky %}
+        <tr>
+          <td class="text-end text-body-secondary">{{ forloop.counter }}</td>
+          <td class="text-nowrap">{{ radek.datum|date:"d.m.Y" }}</td>
+          <td>{{ radek.poradove_cislo|default_if_none:"–" }}</td>
+          <td>{{ radek.zakaznik__nazev }}</td>
+          {% if zobrazit_dl %}<td class="text-nowrap">{{ radek.cislo_dl|default:"–" }}</td>{% endif %}
+          <td class="text-end text-nowrap">{{ radek.hmotnost|floatformat:"-1g" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td class="text-body-secondary" colspan="{% if zobrazit_dl %}6{% else %}5{% endif %}">Žádné kamiony.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

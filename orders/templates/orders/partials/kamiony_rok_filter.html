@@ -1,0 +1,9 @@
+<form method="get" class="d-flex align-items-center gap-2">
+  <label for="rok" class="small fw-semibold">Rok</label>
+  <select id="rok" name="rok" class="form-select form-select-sm w-auto">
+    {% for dostupny_rok in dostupne_roky %}
+      <option value="{{ dostupny_rok }}" {% if dostupny_rok == rok %}selected{% endif %}>{{ dostupny_rok }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="btn dashboard-back">Zobrazit</button>
+</form>

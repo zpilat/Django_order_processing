@@ -1,21 +1,14 @@
 <div class="container-xl px-0">
   <header class="dashboard-heading">
     <div>
-      <h1 id="kamiony-dashboard-title">Přehled kamionů</h1>
+      <h1 id="kamiony-dashboard-title">Přehled toku zboží</h1>
       <p>Příjem, zpracování a výdej podle zákazníků.</p>
     </div>
     <div class="dashboard-heading-actions">
       <span class="dashboard-updated"><span class="dashboard-live-dot" aria-hidden="true"></span> Aktualizováno {{ current_time|date:"d.m.Y H:i" }} · obnova po 60 min</span>
       <div class="d-flex flex-wrap align-items-center gap-2">
-        <form method="get" class="d-flex align-items-center gap-2">
-          <label for="rok" class="small fw-semibold">Rok</label>
-          <select id="rok" name="rok" class="form-select form-select-sm w-auto">
-            {% for dostupny_rok in dostupne_roky %}
-              <option value="{{ dostupny_rok }}" {% if dostupny_rok == rok %}selected{% endif %}>{{ dostupny_rok }}</option>
-            {% endfor %}
-          </select>
-          <button type="submit" class="btn dashboard-back">Zobrazit</button>
-        </form>
+        {% include "orders/partials/kamiony_rok_filter.html" with rok=rok dostupne_roky=dostupne_roky only %}
+        <a class="btn dashboard-back" href="{% url 'dashboard_kamiony_seznam' %}?rok={{ rok }}">Přehled kamionů</a>
         <a class="btn dashboard-back" href="{% url 'admin:orders_bedna_changelist' %}">Návrat na seznam beden</a>
       </div>
     </div>
@@ -48,11 +41,11 @@
     </div>
   </section>
 
-  {% include "orders/partials/dashboard_kamiony_chart.html" with chart=mesicni_graf year=rok only %}
+  {% include "orders/partials/dashboard_bar_chart.html" with chart=mesicni_graf only %}
 
   <div class="d-grid gap-3">
     {% for karta in karty_pohybu %}
-      <section class="card shadow-sm{% if not karta.date %} kamiony-year-summary{% endif %}" aria-labelledby="kamiony-pohyby-{{ forloop.counter }}">
+      <section class="card shadow-sm{% if not karta.date %} dashboard-summary-card{% endif %}" aria-labelledby="kamiony-pohyby-{{ forloop.counter }}">
         <div class="card-header py-2 py-sm-3{% if karta.date %} bg-body{% endif %}">
           <h2 id="kamiony-pohyby-{{ forloop.counter }}" class="h6 mb-0">
             {% if karta.date %}{{ karta.date|date:"m/Y" }}{% else %}Roční souhrn {{ rok }}{% endif %}

@@ -1,0 +1,20 @@
+{% load custom_filters %}
+<article class="card shadow-sm{% if is_total %} dashboard-summary-card{% endif %}">
+  <div class="card-header{% if not is_total %} bg-body{% endif %}">
+    <h3 class="h6 text-break mb-0">{{ name }}</h3>
+  </div>
+  <dl class="card-body kontrolori-card-metrics mb-0">
+    <div>
+      <dt>Kontroly</dt>
+      <dd>{{ row.completed|floatformat:"0g" }}</dd>
+    </div>
+    <div>
+      <dt>Neshody</dt>
+      <dd>{{ row.resolved|floatformat:"0g" }}</dd>
+    </div>
+    <div>
+      <dt>Doba měření</dt>
+      <dd>{{ row.estimated_seconds|duration_hms }}</dd>
+    </div>
+  </dl>
+</article>

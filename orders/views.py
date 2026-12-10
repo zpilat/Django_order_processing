@@ -505,14 +505,41 @@ def kontrola_prehled_view(request):
 @login_required
 @never_cache
 def kontrolori_prehled_view(request):
+    prehled = build_kontrolori_prehled()
     context = {
-        'kontrolori': build_kontrolori_prehled(),
+        'kontrolori': prehled,
+        'porovnani': _build_kontrolori_comparison(prehled['summary'], request.GET.get('ukazatel')),
         'db_table': 'kontrolori_prehled',
         'current_time': timezone.now(),
     }
     if request.htmx:
         return render(request, 'orders/partials/kontrolori_prehled_content.html', context)
     return render(request, 'orders/kontrolori_prehled.html', context)
+
+
+def _build_kontrolori_comparison(summary, selected):
+    indicators = {
+        'kontroly': ('completed', 'Kontroly'),
+        'neshody': ('resolved', 'Neshody'),
+        'doba': ('estimated_seconds', 'Doba měření'),
+    }
+    if selected not in indicators:
+        selected = 'kontroly'
+    field, _ = indicators[selected]
+    ranked = sorted(summary, key=lambda row: row[field], reverse=True)
+    maximum = ranked[0][field] if ranked else 0
+    return {
+        'selected': selected,
+        'options': [(value, label) for value, (_, label) in indicators.items()],
+        'rows': [
+            {
+                'name': row['name'],
+                'value': row[field],
+                'width': f'{row[field] / maximum:.2%}' if maximum else '0%',
+            }
+            for row in ranked
+        ],
+    }
 
 
 def _build_neshody_prehled_context(request):
@@ -2530,6 +2557,52 @@ def _chart_tick_step(value_range, *, intervals=4):
     return next(factor * magnitude for factor in (1, 2, 5, 10) if factor * magnitude >= target_step)
 
 
+def _build_grouped_bar_chart(periods, series, *, tick_resolution=1, tick_divisor=1):
+    maximum = max((values[key] for _, values in periods for key, _, _ in series), default=0)
+    axis_maximum = Decimal(maximum) * Decimal('1.04') if maximum else Decimal('1')
+    tick_step = _chart_tick_step(ceil(axis_maximum * tick_resolution), intervals=5)
+    tick_values = (
+        Decimal(tick) / tick_resolution
+        for tick in range(0, int(axis_maximum * tick_resolution) + 1, tick_step)
+    )
+    baseline_y, plot_height = 222, 192
+    scale = plot_height / axis_maximum
+    group_width = Decimal(816) / len(periods) if periods else Decimal(816)
+    bar_width = min(14, int(group_width / (len(series) + 1)))
+    bar_gap = 2
+    half_group = Decimal(len(series) * bar_width + (len(series) - 1) * bar_gap) / 2
+
+    chart_periods = []
+    for index, (day, values) in enumerate(periods):
+        center = 64 + group_width * (Decimal(index) + Decimal('0.5'))
+        bars = []
+        for series_index, (key, label, color) in enumerate(series):
+            value = values[key]
+            if value > 0:
+                height = Decimal(value) * scale
+                x = center - half_group + series_index * (bar_width + bar_gap)
+                bars.append({
+                    'x': f'{x:.3f}',
+                    'y': f'{baseline_y - height:.3f}',
+                    'height': f'{height:.3f}',
+                    'value': value,
+                    'label': label,
+                    'color': color,
+                })
+        chart_periods.append({'date': day, 'x': f'{center:.3f}', 'bars': bars})
+
+    return {
+        'periods': chart_periods,
+        'has_data': maximum > 0,
+        'series': series,
+        'bar_width': bar_width,
+        'ticks': [
+            {'y': f'{baseline_y - value * scale:.3f}', 'value': value / tick_divisor}
+            for value in tick_values
+        ],
+    }
+
+
 def _build_vyroba_line_chart(labels, series, *, show_all_labels=False, fit_y_axis=False):
     """Rozloží řady na společných osách a spojí dostupné body."""
     values = [value for _, _, samples in series for value, _ in samples if value is not None]
@@ -3911,48 +3984,98 @@ def dashboard_bedny_view(request):
         return render(request, "orders/partials/dashboard_bedny_content.html", context)
     return render(request, 'orders/dashboard_bedny.html', context)
 
-def _build_kamiony_monthly_chart(mesicni_karty):
+def _build_kamiony_monthly_chart(mesicni_karty, year):
+    periods = [(karta['date'], karta['rows']['CELKEM']) for karta in mesicni_karty]
     series = (
         ('prijem', 'Příjem', '#214290'),
         ('zpracovano', 'Zpracováno', '#0f766e'),
         ('vydej', 'Výdej', '#a65319'),
     )
-    maximum = max(
-        karta['rows']['CELKEM'][key] for karta in mesicni_karty for key, _, _ in series
-    )
-    axis_maximum = Decimal(maximum) * Decimal('1.04') if maximum else Decimal('1')
     # Hmotnosti jsou evidovány s přesností na desetiny kilogramu.
-    tick_step = _chart_tick_step(ceil(axis_maximum * 10), intervals=5)
-    tick_weights = (Decimal(tick) / 10 for tick in range(0, int(axis_maximum * 10) + 1, tick_step))
-    baseline_y, plot_height = 222, 192
-    scale = plot_height / axis_maximum
-    chart_months = []
-    for index, karta in enumerate(mesicni_karty):
-        center = 98 + index * 68
-        bars = []
-        for series_index, (key, label, color) in enumerate(series):
-            weight = karta['rows']['CELKEM'][key]
-            if weight > 0:
-                height = Decimal(weight) * scale
-                bars.append({
-                    'x': center - 23 + series_index * 16,
-                    'y': f'{baseline_y - height:.3f}',
-                    'height': f'{height:.3f}',
-                    'weight': weight,
-                    'label': label,
-                    'color': color,
-                })
-        chart_months.append({'date': karta['date'], 'x': center, 'bars': bars})
-
     return {
-        'months': chart_months,
-        'has_data': maximum > 0,
-        'series': series,
-        'ticks': [
-            {'y': f'{baseline_y - weight * scale:.3f}', 'tonnes': weight / 1000}
-            for weight in tick_weights
-        ],
+        **_build_grouped_bar_chart(periods, series, tick_resolution=10, tick_divisor=1000),
+        'id': 'kamiony-mesicni-graf',
+        'title': f'Měsíční pohyby {year}',
+        'description': 'Celková hmotnost příjmu, zpracování a výdeje v tunách za jednotlivé měsíce. '
+                       'Hodnoty v kilogramech jsou v tabulkách pod grafem.',
+        'axis_unit': 't',
+        'value_unit': 'kg',
+        'axis_date_format': 'm',
+        'tooltip_date_format': 'm/Y',
+        'tick_format': '-4g',
+        'min_width': 660,
+        'empty_message': 'Pro zvolený rok zatím nejsou žádné pohyby.',
     }
+
+
+def _select_kamiony_year(value, available_years, current_year):
+    try:
+        year = int(value)
+    except (TypeError, ValueError):
+        return current_year
+    return year if year in available_years else current_year
+
+
+def _sum_fakturovanych_beden_kamionu(zakazky):
+    return Sum(
+        f'{zakazky}__bedny__hmotnost',
+        filter=Q(**{f'{zakazky}__bedny__fakturovat': True}),
+        default=Decimal('0'),
+    )
+
+
+@login_required
+@vary_on_headers('HX-Request')
+def dashboard_kamiony_seznam_view(request):
+    """Rozpis jednotlivých kamionů podle data příjmu nebo výdeje."""
+    aktualni_rok = timezone.localdate().year
+    kamiony = Kamion.objects.filter(prijem_vydej__in=KamionChoice.values)
+    dostupne_roky = sorted({aktualni_rok} | {datum.year for datum in kamiony.dates('datum', 'year')}, reverse=True)
+    rok = _select_kamiony_year(request.GET.get('rok'), dostupne_roky, aktualni_rok)
+    kamiony_roku = kamiony.filter(datum__year=rok)
+    mesice = {
+        mesic: {'datum': date(rok, mesic, 1), 'prijmy': [], 'vydeje': []}
+        for mesic in range(1, 13)
+    }
+
+    for smer, typ, zakazky in (
+        ('prijmy', KamionChoice.PRIJEM, 'zakazky_prijem'),
+        ('vydeje', KamionChoice.VYDEJ, 'zakazky_vydej'),
+    ):
+        radky = (
+            kamiony_roku.filter(prijem_vydej=typ)
+            .values('id', 'datum', 'poradove_cislo', 'zakaznik__nazev', 'cislo_dl')
+            .annotate(hmotnost=_sum_fakturovanych_beden_kamionu(zakazky))
+            .order_by('datum', 'zakaznik__nazev', 'poradove_cislo', 'id')
+        )
+        for radek in radky:
+            mesice[radek['datum'].month][smer].append(radek)
+
+    mesicni_karty = [mesic for mesic in mesice.values() if mesic['prijmy'] or mesic['vydeje']]
+    for mesic in mesicni_karty:
+        mesic['prijem_kg'] = sum((radek['hmotnost'] for radek in mesic['prijmy']), Decimal('0'))
+        mesic['vydej_kg'] = sum((radek['hmotnost'] for radek in mesic['vydeje']), Decimal('0'))
+        mesic['rozdil_kg'] = mesic['vydej_kg'] - mesic['prijem_kg']
+
+    prijem_kg = sum((mesic['prijem_kg'] for mesic in mesicni_karty), Decimal('0'))
+    vydej_kg = sum((mesic['vydej_kg'] for mesic in mesicni_karty), Decimal('0'))
+    context = {
+        'rok': rok,
+        'dostupne_roky': dostupne_roky,
+        'mesicni_karty': mesicni_karty,
+        'rocni_souhrn': {
+            'prijem_kg': prijem_kg,
+            'vydej_kg': vydej_kg,
+            'rozdil_kg': vydej_kg - prijem_kg,
+            'pocet_prijmu': sum(len(mesic['prijmy']) for mesic in mesicni_karty),
+            'pocet_vydeju': sum(len(mesic['vydeje']) for mesic in mesicni_karty),
+        },
+        'db_table': 'dashboard_kamiony_seznam',
+        'current_time': timezone.now(),
+    }
+    if request.htmx:
+        return render(request, 'orders/partials/dashboard_kamiony_seznam_content.html', context)
+    return render(request, 'orders/dashboard_kamiony_seznam.html', context)
 
 
 @login_required
@@ -3982,12 +4105,7 @@ def dashboard_kamiony_view(request):
         },
         reverse=True,
     )
-    try:
-        rok = int(request.GET.get('rok', aktualni_rok))
-    except (TypeError, ValueError):
-        rok = aktualni_rok
-    if rok not in dostupne_roky:
-        rok = aktualni_rok
+    rok = _select_kamiony_year(request.GET.get('rok'), dostupne_roky, aktualni_rok)
 
     kamiony_prijem_rok = Kamion.objects.filter(prijem_vydej='P', datum__year=rok)
     kamiony_vydej_rok = Kamion.objects.filter(prijem_vydej='V', datum__year=rok)
@@ -3995,19 +4113,13 @@ def dashboard_kamiony_view(request):
     kamiony_prijem = kamiony_prijem_rok.values(
         'datum__month', 'zakaznik__zkratka'
     ).annotate(
-        celkova_hmotnost=Sum(
-            'zakazky_prijem__bedny__hmotnost',
-            filter=Q(zakazky_prijem__bedny__fakturovat=True),
-        )
+        celkova_hmotnost=_sum_fakturovanych_beden_kamionu('zakazky_prijem'),
     )
 
     kamiony_vydej = kamiony_vydej_rok.values(
         'datum__month', 'zakaznik__zkratka'
     ).annotate(
-        celkova_hmotnost=Sum(
-            'zakazky_vydej__bedny__hmotnost',
-            filter=Q(zakazky_vydej__bedny__fakturovat=True),
-        ),
+        celkova_hmotnost=_sum_fakturovanych_beden_kamionu('zakazky_vydej'),
         hmotnost_krivych=Sum(
             'zakazky_vydej__bedny__hmotnost',
             filter=Q(
@@ -4163,19 +4275,13 @@ def dashboard_kamiony_view(request):
 
     total_import_kg = (
         import_qs_14.aggregate(
-            total=Sum(
-                'zakazky_prijem__bedny__hmotnost',
-                filter=Q(zakazky_prijem__bedny__fakturovat=True),
-            )
+            total=_sum_fakturovanych_beden_kamionu('zakazky_prijem'),
         ).get('total')
         or Decimal('0')
     )
     total_export_kg = (
         export_qs_14.aggregate(
-            total=Sum(
-                'zakazky_vydej__bedny__hmotnost',
-                filter=Q(zakazky_vydej__bedny__fakturovat=True),
-            )
+            total=_sum_fakturovanych_beden_kamionu('zakazky_vydej'),
         ).get('total')
         or Decimal('0')
     )
@@ -4192,7 +4298,7 @@ def dashboard_kamiony_view(request):
     context = {
         'mesicni_pohyby': mesicni_pohyby,
         'karty_pohybu': [{'date': None, 'rows': rocni_pohyby}, *mesicni_karty],
-        'mesicni_graf': _build_kamiony_monthly_chart(mesicni_karty),
+        'mesicni_graf': _build_kamiony_monthly_chart(mesicni_karty, rok),
         'rok': rok,
         'dostupne_roky': dostupne_roky,
         'prumery_14_dni': {

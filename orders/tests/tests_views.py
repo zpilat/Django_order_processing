@@ -2704,17 +2704,17 @@ class DashboardKamionyViewTests(ViewsTestBase):
 			Decimal("5") / Decimal("7") * Decimal("100"),
 		)
 		chart = resp.context["mesicni_graf"]
-		chart_month = chart["months"][month - 1]
-		chart_weights = {bar["label"]: bar["weight"] for bar in chart_month["bars"]}
+		chart_month = chart["periods"][month - 1]
+		chart_weights = {bar["label"]: bar["value"] for bar in chart_month["bars"]}
 		self.assertEqual(chart_weights, {
 			"Příjem": monthly_total["prijem"],
 			"Zpracováno": monthly_total["zpracovano"],
 			"Výdej": monthly_total["vydej"],
 		})
 		self.assertContains(resp, f"{month:02d}/{year} · Zpracováno 7 kg")
-		tallest_bar = max(Decimal(bar["height"]) for entry in chart["months"] for bar in entry["bars"])
+		tallest_bar = max(Decimal(bar["height"]) for entry in chart["periods"] for bar in entry["bars"])
 		self.assertEqual(tallest_bar, Decimal("184.615"))
-		self.assertEqual(chart["ticks"][0]["tonnes"], 0)
+		self.assertEqual(chart["ticks"][0]["value"], 0)
 
 	def test_processed_columns_are_rendered_in_table_order(self):
 		resp = self.client.get(reverse("dashboard_kamiony"))
@@ -2735,7 +2735,7 @@ class DashboardKamionyViewTests(ViewsTestBase):
 		self.assertContains(resp, '<thead class="table-light small">', count=13)
 		self.assertContains(resp, 'class="table-secondary fw-semibold"', count=13)
 		year = resp.context["rok"]
-		self.assertContains(resp, 'class="card shadow-sm kamiony-year-summary" aria-labelledby="kamiony-pohyby-1"')
+		self.assertContains(resp, 'class="card shadow-sm dashboard-summary-card" aria-labelledby="kamiony-pohyby-1"')
 		self.assertInHTML(f'<h2 id="kamiony-pohyby-2" class="h6 mb-0">01/{year}</h2>', html)
 
 	def test_processed_transition_date_selects_year_and_month(self):
@@ -2867,6 +2867,7 @@ class DashboardKamionyViewTests(ViewsTestBase):
 		resp = self.client.get(reverse("dashboard_kamiony"), {"rok": year})
 		self.assertEqual(resp.status_code, 200)
 		self.assertTemplateUsed(resp, "orders/dashboard_kamiony.html")
+		self.assertContains(resp, '<h1 id="kamiony-dashboard-title">Přehled toku zboží</h1>', html=True)
 		data = resp.context["mesicni_pohyby"]
 		prumery = resp.context["prumery_14_dni"]
 		month = self.k_prijem_eur.datum.month
@@ -2905,7 +2906,74 @@ class DashboardKamionyViewTests(ViewsTestBase):
 		resp = self.client.get(reverse("dashboard_kamiony"), HTTP_HX_REQUEST="true")
 		self.assertEqual(resp.status_code, 200)
 		self.assertTemplateUsed(resp, "orders/partials/dashboard_kamiony_content.html")
-		self.assertTemplateUsed(resp, "orders/partials/dashboard_kamiony_chart.html")
+		self.assertTemplateUsed(resp, "orders/partials/dashboard_bar_chart.html")
+
+
+class DashboardKamionySeznamViewTests(ViewsTestBase):
+	def test_monthly_trucks_include_only_weights_with_main_billing_flag(self):
+		year = timezone.localdate().year - 1
+		prijem = Kamion.objects.create(
+			zakaznik=self.z_eur, datum=date(year, 2, 5), prijem_vydej=KamionChoice.PRIJEM,
+		)
+		prazdny_prijem = Kamion.objects.create(
+			zakaznik=self.z_eur, datum=prijem.datum, prijem_vydej=KamionChoice.PRIJEM,
+		)
+		vydej = Kamion.objects.create(
+			zakaznik=self.z_eur, odberatel=self.odberatel, datum=date(year, 3, 10),
+			prijem_vydej=KamionChoice.VYDEJ,
+		)
+		Zakazka.objects.filter(pk=self.zak_vydej_eur.pk).update(kamion_prijem=prijem, kamion_vydej=vydej)
+		Zakazka.objects.filter(pk=self.zak_eur.pk).update(kamion_prijem=prijem)
+		Bedna.objects.filter(pk=self.b_vydej.pk).update(
+			hmotnost=Decimal("125.5"), tara=5, fakturovat=True, fakturovat_kaleni=False,
+			fakturovat_rovnani=False, fakturovat_tryskani=False, fakturovat_zinkovani=False,
+		)
+		Bedna.objects.create(
+			zakazka=self.zak_vydej_eur, hmotnost=999, tara=1, mnozstvi=1, fakturovat=False,
+			fakturovat_kaleni=True, fakturovat_rovnani=True, fakturovat_tryskani=True, fakturovat_zinkovani=True,
+		)
+
+		url = reverse("dashboard_kamiony_seznam")
+		for htmx, template in (
+			("false", "orders/dashboard_kamiony_seznam.html"),
+			("true", "orders/partials/dashboard_kamiony_seznam_content.html"),
+		):
+			with self.subTest(htmx=htmx):
+				resp = self.client.get(url, {"rok": year}, HTTP_HX_REQUEST=htmx)
+				self.assertContains(resp, '<h1 id="kamiony-seznam-title">Přehled kamionů</h1>', html=True)
+				self.assertTemplateUsed(resp, template)
+				self.assertIn("HX-Request", resp["Vary"])
+				self.assertEqual(resp.context["rok"], year)
+				february, march = resp.context["mesicni_karty"]
+				self.assertEqual(february["datum"], date(year, 2, 1))
+				self.assertEqual(march["datum"], date(year, 3, 1))
+				self.assertEqual(
+					[(row["id"], row["hmotnost"]) for row in february["prijmy"]],
+					[(prijem.pk, Decimal("130.5")), (prazdny_prijem.pk, Decimal("0"))],
+				)
+				self.assertEqual([(row["id"], row["hmotnost"]) for row in march["vydeje"]], [
+					(vydej.pk, Decimal("125.5")),
+				])
+				self.assertEqual(february["vydeje"], [])
+				self.assertEqual(march["prijmy"], [])
+				self.assertEqual(february["rozdil_kg"], Decimal("-130.5"))
+				self.assertEqual(march["rozdil_kg"], Decimal("125.5"))
+				self.assertEqual(resp.context["rocni_souhrn"], {
+					"prijem_kg": Decimal("130.5"), "vydej_kg": Decimal("125.5"), "rozdil_kg": Decimal("-5"),
+					"pocet_prijmu": 2, "pocet_vydeju": 1,
+				})
+				self.assertContains(resp, vydej.cislo_dl)
+				self.assertContains(resp, 'id="kamiony-tabulka-02-prijem"')
+				self.assertContains(resp, 'class="card-footer bg-white border-top-0 pt-0 pb-3"', count=2)
+				self.assertNotContains(resp, "<tfoot")
+
+	def test_requires_login_and_invalid_year_falls_back_to_current_year(self):
+		url = reverse("dashboard_kamiony_seznam")
+		resp = self.client.get(url, {"rok": "invalid"})
+		self.assertEqual(resp.status_code, 200)
+		self.assertEqual(resp.context["rok"], timezone.localdate().year)
+		self.client.logout()
+		self.assertRedirects(self.client.get(url), f'/accounts/login/?next={url}', fetch_redirect_response=False)
 
 
 class KamionVydejPdfPermissionTests(ViewsTestBase):

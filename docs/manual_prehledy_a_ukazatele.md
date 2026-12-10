@@ -10,8 +10,9 @@ Návod vysvětluje, co jednotlivé přehledy počítají, ke kterému okamžiku 
 | Seznam beden | Současné bedny odpovídající filtrům | Které konkrétní bedny tvoří vybranou část skladu. |
 | Mapa výroby | Pozice a současné stavy beden, zahájené kroky šarží | Ve které části provozu hledat bednu nebo šarži. |
 | Komplet v Zakázkách | Současné výrobní stavy beden dané zakázky | Zda jsou její bedny K expedici nebo už Expedováno. |
-| Přehled kamionů – příjem a výdej | Datum kamionu, současné přiřazení zakázek a fakturovatelné bedny | Hmotnost příjmů a výdejů za měsíc a rok. |
-| Přehled kamionů – Zpracováno | Historie vstupů bedny do skupiny Zkontrolováno / K expedici | Hmotnost při zaznamenaném přechodu a jeho měsíc. |
+| Tok zboží – příjem a výdej | Datum kamionu, současné přiřazení zakázek a fakturovatelné bedny | Hmotnost příjmů a výdejů za měsíc a rok. |
+| Tok zboží – Zpracováno | Historie vstupů bedny do skupiny Zkontrolováno / K expedici | Hmotnost při zaznamenaném přechodu a jeho měsíc. |
+| Přehled kamionů | Datum a typ kamionu, současné přiřazení zakázek a bedny s Fakturovat = Ano | Jednotlivé příjmy a výdeje, netto kg a součty po měsících. |
 | Přehled výroby a Historie výroby | Deník kroků na TQF XL1 a TQF XL2 | Evidované vsázky, produkci podle prvního použití bedny na zařízení a vypočtené prostoje. |
 | Využití roštů dle zákazníků | Hmotnosti beden a jejich evidované podíly v krocích pecí | Průměr kg na rošt nebo zákaznický podíl roštu. |
 | Historie rovnání | Historie změn Rovnání na Vyrovnaná | Počet různých beden, které v období přešly na Vyrovnaná. |
@@ -73,7 +74,7 @@ Na stránce **Přehled beden k navezení** (`/bedny/k-navezeni/`) je nad tabulko
 
 Navezené bedny jsou ve sloupci nahoře, seřazené podle čísla. Pod nimi jsou bedny k navezení podle aktuálního rozmístění a pořadí zakázek ve spodní tabulce **Bedny k navezení**. Změna pořadí uvnitř pozice se proto projeví také v horní kartě. Stejné barevné rozlišení stavů se používá při výběru pozic v administraci.
 
-Karta má stejnou responzivní šířku jako ostatní části přehledu. Sloupce pozic si rovnoměrně dělí dostupné místo; pokud se nevejdou, lze mřížkou posouvat do stran. Přehled se automaticky obnovuje každých 60 sekund. Po přesunu šipkou se horní karta i spodní tabulka obnoví společně přes HTMX bez načtení celé stránky; vlastní JavaScript pro synchronizaci není potřeba.
+Karta s pozicemi a spodní tabulka mají stejnou šířku a na notebooku využívají více dostupného místa po stranách. Sloupce pozic si rovnoměrně dělí dostupné místo. Na úzké obrazovce lze mřížkou posouvat do stran. Přehled se automaticky obnovuje každých 60 sekund. Po přesunu šipkou se horní karta i spodní tabulka obnoví společně přes HTMX bez načtení celé stránky.
 
 Tabulka **Bedny k navezení** obsahuje pouze bedny K navezení, seskupené podle pozice a zakázky. Zobrazuje také prázdné pozice. Pořadí zakázek a příznak následné práce slouží organizaci navezení; nejsou výrobním stavem ani prioritou zakázky. Při tisku jsou části „nyní“ a následné zakázky oddělené.
 
@@ -97,9 +98,9 @@ Indikátor hodnotí výrobní stavy, ne samostatně měření, uvolnění, pozas
 
 Při částečné expedici může vzniknout oddělená zakázka. Při porovnání ověřte obě části a vazbu na původní zakázku. Podrobnosti jsou v [Zakázkách](manual_zakazka.md).
 
-## 5. Přehled kamionů: příjem, zpracování a výdej
+## 5. Přehled toku zboží a přehled kamionů
 
-Otevřete **Přehled kamionů** (`/dashboard/kamiony/`) a v záhlaví vyberte rok. Nahoře najdete karty **Příjem** a **Výdej** za posledních 14 dní. Sloupcový graf pod nimi porovnává příjem, zpracování a výdej po měsících vybraného roku v **tunách**. Vychází z řádků **CELKEM** v měsíčních tabulkách. Svislá osa začíná nulou a končí těsně nad nejvyšším sloupcem. Po najetí na sloupec uvidíte jeho hodnotu v **kg**.
+Otevřete **Tok zboží** (`/dashboard/kamiony/`) a v záhlaví vyberte rok. Nahoře najdete karty **Příjem** a **Výdej** za posledních 14 dní. Sloupcový graf pod nimi porovnává příjem, zpracování a výdej po měsících vybraného roku v **tunách**. Vychází z řádků **CELKEM** v měsíčních tabulkách. Svislá osa začíná nulou a končí těsně nad nejvyšším sloupcem. Po najetí na sloupec uvidíte jeho hodnotu v **kg**.
 
 Pod grafem je jako první světle modře zvýrazněný **Roční souhrn**, za ním následují měsíční tabulky zákazníků. Měsíce jsou v grafu i tabulkách označené čísly **01–12**. Hmotnosti v tabulkách jsou v **kg** a řádky **CELKEM** jsou zvýrazněné. Na úzké obrazovce můžete graf a tabulky posouvat vodorovně v jejich kartách.
 
@@ -129,6 +130,14 @@ Příjem a Výdej se při novém načtení odvozují ze současných vazeb a hmo
 Období končí **včera**, zahrnuje 14 kalendářních dní a nezávisí na vybraném roku měsíční tabulky. Průměr / den = součet tun za celé období / 14, včetně víkendů a dní bez příjmu či výdeje.
 
 **Přepočtené kamiony** v kartách jsou celková hmotnost za 14 dní přepočtená na náklady po **18 tunách**. Například 36 tun za období znamená 2 přepočtené kamiony bez ohledu na skutečný počet jízd.
+
+### Přehled jednotlivých kamionů
+
+V menu **PŘEHLEDY → Přehled kamionů** (`/dashboard/kamiony/seznam/`) vyberte rok. Stránka ukazuje skutečný počet evidovaných kamionů a čistou hmotnost příjmů a výdejů v kg. Čísla měsíců nahoře odkazují na měsíce, ve kterých je alespoň jeden kamion.
+
+V každém měsíci jsou příjmy a výdeje ve dvou tabulkách, na úzké obrazovce pod sebou. Každý kamion má vlastní řádek s datem, pořadovým číslem, zákazníkem a netto hmotností. U výdeje je také číslo dodacího listu. Pořadí v měsíci začíná u každého typu kamionu znovu od jedničky. Oba měsíční součty jsou vedle sebe v patičce karty.
+
+Hmotnost kamionu je součet netto hmotností přiřazených beden, které mají hlavní příznak **Fakturovat = Ano**. Příznaky fakturace jednotlivých operací do výpočtu nevstupují. Kamion bez započitatelných beden má v tabulce **0 kg**. Měsíční a roční rozdíl v tomto rozpisu je **Výdej − Příjem**. V Toku zboží je rozdíl uveden jako **Příjem − Výdej**.
 
 ## 6. Přehled výroby: vsázky, směny a denní produkce
 
@@ -397,7 +406,7 @@ Opětovně vytištěné PDF stejného záznamu se proto může lišit od dříve
 | Mapa výroby | Automaticky přibližně každých 60 sekund. |
 | Přehled beden k navezení | Automaticky přibližně každých 60 sekund; po přesunu šipkou se ihned obnoví tabulka i obsazenost pozic přes HTMX. |
 | Přehled kontrolorů | Automaticky přibližně každých 60 sekund; při obnovení se znovu určí posledních 30 dní. |
-| Přehled kamionů, výroby, časů nakládání a vykládání, Historie výroby, Využití roštů dle zákazníků, Historie rovnání a jejich uvedené měsíční detaily | Automaticky přibližně každých 60 minut. |
+| Tok zboží, Přehled kamionů, přehled výroby, přehled časů nakládání a vykládání, Historie výroby, Využití roštů dle zákazníků, Historie rovnání a jejich uvedené měsíční detaily | Automaticky přibližně každých 60 minut. |
 | Seznam beden | Kontrola změn beden přibližně každých 30 sekund; nejde o stejný časovač jako v souhrnných dashboardech. |
 
 Interval není zárukou okamžitého načtení: ověřte spojení, otevřenou stránku a zobrazené **Naposledy aktualizováno**. Tento čas je čas sestavení přehledu, nikoli poslední výrobní událost nebo datum zvoleného období. Před porovnáním dvou obrazovek je znovu načtěte a zkontrolujte jejich filtry a jednotky.
@@ -424,15 +433,17 @@ Při ověřování si poznamenejte název přehledu, rok/měsíc nebo rozsah dn�
 
 ## 14. Přehled kontrolorů
 
-Položka **Přehled kontrolorů** je poslední v menu **PŘEHLEDY**. Nahoře je samostatná karta **Souhrn za posledních 30 dní**: každý kontrolor má jeden řádek s celkovým počtem dokončených kontrol, vyřešených neshod a **Orientační dobou měření (h:mm:ss)** za období. Poslední řádek uvádí součty všech tří údajů za všechny kontrolory.
+Položka **Přehled kontrolorů** je poslední v menu **PŘEHLEDY**. Nahoře je karta **Celkem** a jedna karta pro každého zobrazeného kontrolora. Uvádějí dokončené kontroly, vyřešené neshody a orientační dobu měření (**h:mm:ss**) za posledních 30 dní.
 
-Pod souhrnem je karta **Denní přehled podle kontrolorů**: každý den tvoří jeden řádek, vlevo je datum a vedle sebe jsou skupiny **Dokončené kontroly beden**, **Vyřešené neshody** a **Orientační doba měření (h:mm:ss)**. Pod každou skupinou jsou sloupce jednotlivých kontrolorů ve stejném pořadí a sloupec **Celkem** za daný den a typ údaje. Vysvětlení pravidel a omezení starší historie je až pod oběma kartami.
+Vodorovný graf pod kartami řadí kontrolory od nejvyšší hodnoty vybraného ukazatele. Výchozí volbou jsou **Kontroly**. Přepnout můžete na **Neshody** nebo **Dobu měření**. Každý ukazatel má vlastní měřítko od nuly a přesná hodnota je vypsaná u sloupce. Automatická obnova zachovává vybraný ukazatel.
 
-Přehled používá stejné firemní barvy jako ostatní přehledy: modré úvodní záhlaví se žlutým textem, žluté názvy karet a modrá záhlaví sloupců se žlutým textem. Na širokých obrazovkách má omezenou šířku a je vycentrovaný, aby jména a počty zůstaly blízko sebe. Čísla jsou zarovnaná na střed, nuly v denním přehledu mají méně výrazný text. Názvy sloupců a jednotlivé dny oddělují vodorovné čáry. Datum je od dokončených kontrol oddělené stejnou svislou čárou jako obě skupiny údajů od sebe. Denní tabulka zobrazuje všech 30 dní v plné výšce bez vnitřního svislého posouvání; podle potřeby se posouvá celá stránka. Na menších obrazovkách nebo při větším počtu kontrolorů lze tabulku posouvat vodorovně.
+Pod grafem je karta **Denní přehled podle kontrolorů**. Každý den tvoří jeden řádek, vlevo je datum a vedle sebe jsou skupiny **Dokončené kontroly beden**, **Vyřešené neshody** a **Orientační doba měření (h:mm:ss)**. Pod každou skupinou jsou sloupce jednotlivých kontrolorů ve stejném pořadí a sloupec **Celkem** za daný den a typ údaje. Vysvětlení pravidel a omezení starší historie je pod tabulkou.
+
+Přehled používá stejné světle modrošedé pozadí a styl záhlaví jako Tok zboží. Denní tabulka zobrazuje všech 30 dní v plné výšce a nuly mají méně výrazný text. Na úzké obrazovce můžete denní tabulku posouvat vodorovně uvnitř její karty.
 
 Otevřete **PŘEHLEDY → Přehled kontrolorů** nebo v administraci **Přehledy kontroly → Přehled kontrolorů** (`/prehled-kontroloru/`). Odkaz v administraci je za Přehledem neshod a otevírá se v nové kartě. Přístup do samotného přehledu vyžaduje přihlášení, bez dalšího modelového oprávnění, stejně jako ostatní souhrnné dashboardy; vstup do administrace navíc vyžaduje staff. Období je vždy **dnešek a předchozích 29 kalendářních dní**, podle času **Europe/Prague**, včetně víkendů a svátků. Nejde o posledních 720 hodin ani posledních 30 pracovních dní. Filtr období není dostupný.
 
-Řádky souhrnu a sloupce denního přehledu zahrnují pouze uživatele, kteří za zobrazených **30 dní dokončili alespoň jednu kontrolu bedny**. Rozhoduje započítané dokončení v tomto období. Samotné vyřešení neshody, zápis měření ani dokončení mimo období k zařazení nestačí. Administrativní pracovník, který pouze uvolňuje neshody, se tak v přehledu neobjeví. Denní i celkové součty všech tří ukazatelů zahrnují pouze zobrazené pracovníky; jejich ostatní neshody a měření se zpracují za celé období, i před dnem jejich dokončené kontroly. Čas skrytého měřiče se nepřevádí na jiného pracovníka.
+Karty, graf i sloupce denního přehledu zahrnují pouze uživatele, kteří za zobrazených **30 dní dokončili alespoň jednu kontrolu bedny**. Rozhoduje započítané dokončení v tomto období. Samotné vyřešení neshody, zápis měření ani dokončení mimo období k zařazení nestačí. Administrativní pracovník, který pouze uvolňuje neshody, se tak v přehledu neobjeví. Denní i celkové součty všech tří ukazatelů zahrnují pouze zobrazené pracovníky; jejich ostatní neshody a měření se zpracují za celé období, i před dnem jejich dokončené kontroly. Čas skrytého měřiče se nepřevádí na jiného pracovníka.
 
 Denní rozpis jde od dneška zpět a obsahuje všech 30 dní, včetně nulových dnů a nulových údajů zobrazených uživatelů. Uživatelé se rozlišují podle účtu, i když mají stejné jméno. Zobrazuje se současné celé jméno, případně přihlašovací jméno. Chybějící autor patří pod **Neznámý uživatel**; i tento řádek se zobrazí jen při alespoň jednom dokončení bez autora ve stejném období. Jeho práci nepřebírá zakladatel kontroly ani dokončující kontrolor. Při nulovém počtu dokončených kontrol je přehled prázdný, i když existují vyřešené neshody nebo měření.
 

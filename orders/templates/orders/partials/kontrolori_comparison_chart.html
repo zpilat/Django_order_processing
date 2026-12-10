@@ -1,0 +1,35 @@
+{% load custom_filters %}
+<input type="hidden" name="ukazatel" id="kontrolori-ukazatel" value="{{ chart.selected }}">
+<section class="card shadow-sm mb-4" aria-labelledby="kontrolori-porovnani">
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+      <h2 id="kontrolori-porovnani" class="h5 mb-0">Porovnání kontrolorů</h2>
+      {% if chart.rows %}
+        {% url 'kontrolori_prehled' as report_url %}
+        <nav class="d-flex flex-wrap gap-1 kontrolori-metric-picker" aria-label="Ukazatel porovnání">
+          {% for value, label in chart.options %}
+            <a id="kontrolori-metrika-{{ value }}" class="btn btn-sm btn-outline-secondary"
+               href="{{ report_url }}?ukazatel={{ value }}" hx-get="{{ report_url }}?ukazatel={{ value }}"
+               hx-target="#kontrolori-content" hx-include="unset" hx-sync="#kontrolori-content:replace"
+               {% if chart.selected == value %}aria-current="true"{% endif %}>{{ label }}</a>
+          {% endfor %}
+        </nav>
+      {% endif %}
+    </div>
+    {% if chart.rows %}
+      <ol class="list-unstyled mb-0 kontrolori-comparison" data-ukazatel="{{ chart.selected }}">
+        {% for row in chart.rows %}
+          <li>
+            <span class="fw-semibold text-break">{{ row.name }}</span>
+            <span class="kontrolori-comparison-track" aria-hidden="true">
+              <span class="kontrolori-comparison-bar" style="width: {{ row.width }};"></span>
+            </span>
+            <strong class="text-end text-nowrap">{% if chart.selected == 'doba' %}{{ row.value|duration_hms }}{% else %}{{ row.value|floatformat:"0g" }}{% endif %}</strong>
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="text-body-secondary mb-0">Za posledních 30 dní nebyly zaznamenány žádné dokončené kontroly.</p>
+    {% endif %}
+  </div>
+</section>

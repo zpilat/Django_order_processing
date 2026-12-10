@@ -12,6 +12,8 @@ Agenda `Kamiony` řeší vstup a výstup zakázek ze skladu:
 
 Je to hlavní rozhraní pro práci s dodacími listy, importem a tiskem navázaných dokumentů.
 
+Měsíční rozpis jednotlivých příjmů a výdejů najdete v **PŘEHLEDY → Přehled kamionů**. Souhrny podle zákazníků včetně zpracované hmotnosti jsou v **Toku zboží**. [Popis přehledů a výpočtu hmotností](manual_prehledy_a_ukazatele.md#5-přehled-toku-zboží-a-přehled-kamionů)
+
 ## 2. Kde v administraci pracovat
 
 Primární obrazovka je seznam `Kamiony` (`KamionAdmin`).

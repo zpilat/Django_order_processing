@@ -1,0 +1,41 @@
+<section class="card shadow-sm mb-4" aria-labelledby="{{ chart.id }}-title">
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+      <h2 id="{{ chart.id }}-title" class="h5 mb-0">{{ chart.title }}</h2>
+      {% if chart.has_data %}
+        <div class="d-flex flex-wrap gap-3 small">
+          {% for key, label, color in chart.series %}
+            <span class="text-nowrap">
+              <span class="d-inline-block rounded-1 me-1" style="width: 0.65rem; height: 0.65rem; background-color: {{ color }};" aria-hidden="true"></span>
+              {{ label }}
+            </span>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+    {% if chart.has_data %}
+      <div class="overflow-auto mx-auto" style="max-width: 62rem;" tabindex="0" role="region" aria-labelledby="{{ chart.id }}-title">
+        <svg viewBox="0 0 912 252" role="img" aria-labelledby="{{ chart.id }}-title"
+             aria-describedby="{{ chart.id }}-desc" style="display: block; width: 100%; min-width: {{ chart.min_width }}px; height: auto;">
+          <desc id="{{ chart.id }}-desc">{{ chart.description }}</desc>
+          <text x="64" y="16" fill="#495057" font-size="12">{{ chart.axis_unit }}</text>
+          {% for tick in chart.ticks %}
+            <line x1="64" y1="{{ tick.y }}" x2="880" y2="{{ tick.y }}" stroke="#d7dee6" />
+            <text x="54" y="{{ tick.y }}" text-anchor="end" dominant-baseline="middle" fill="#495057" font-size="11">{{ tick.value|floatformat:chart.tick_format }}</text>
+          {% endfor %}
+          {% for period in chart.periods %}
+            {% for bar in period.bars %}
+              <rect x="{{ bar.x }}" y="{{ bar.y }}" width="{{ chart.bar_width }}" height="{{ bar.height }}" rx="2" fill="{{ bar.color }}"
+                    tabindex="0" role="img" aria-label="{{ period.date|date:chart.tooltip_date_format }} · {{ bar.label }} {{ bar.value|floatformat:'-1g' }}{% if chart.value_unit %} {{ chart.value_unit }}{% endif %}">
+                <title>{{ period.date|date:chart.tooltip_date_format }} · {{ bar.label }} {{ bar.value|floatformat:"-1g" }}{% if chart.value_unit %} {{ chart.value_unit }}{% endif %}</title>
+              </rect>
+            {% endfor %}
+            <text x="{{ period.x }}" y="242" text-anchor="middle" fill="#495057" font-size="12">{{ period.date|date:chart.axis_date_format }}</text>
+          {% endfor %}
+        </svg>
+      </div>
+    {% else %}
+      <p class="text-body-secondary mb-0">{{ chart.empty_message }}</p>
+    {% endif %}
+  </div>
+</section>

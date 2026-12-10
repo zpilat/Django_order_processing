@@ -1,7 +1,7 @@
 {% load custom_filters %}
 
 <div class="row justify-content-center">
-  <div class="col-xxl-5 col-xl-6 col-lg-8 col-md-10 col-sm-12">
+  <div class="col-12">
     <div class="alert" role="alert" style="background-color: #214290; color: #ffde17; font-family: 'Liberation Sans', Arial;">
       <div class="d-flex align-items-center justify-content-between mb-3">
         <h3 class="mb-0">Přehled beden k navezení</h3>
@@ -13,13 +13,13 @@
 </div>
 
 <div class="row justify-content-center">
-  <div class="col-xxl-5 col-xl-6 col-lg-8 col-md-10 col-sm-12 pozice-beden-dashboard">
+  <div class="col-12 pozice-beden-dashboard">
     {% include "orders/partials/pozice_beden.html" with zobrazit_obsazenost=True %}
   </div>
 </div>
 
 <div class="row flex-nowrap justify-content-center overflow-auto">
-  <div id="knavezeni-dashboard" class="col-xxl-5 col-xl-6 col-lg-8 col-md-10 col-sm-12 mb-4">
+  <div id="knavezeni-dashboard" class="col-12 mb-4">
     <table class="table table-sm align-middle mb-0 text-center">
       <thead>
         <tr style="font-size: 1.5rem;">

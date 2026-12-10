@@ -1,13 +1,16 @@
 {% extends "orders/base.html" %}
 {% load static %}
 {% block title %}Přehled kontrolorů{% endblock %}
-{% block extra_head %}
-<link rel="stylesheet" href="{% static 'orders/css/kontrolori_prehled.css' %}">
+{% block extra_head %}{{ block.super }}
+  <link rel="stylesheet" href="{% static 'orders/css/dashboard_bedny.css' %}">
+  <link rel="stylesheet" href="{% static 'orders/css/kontrolori_prehled.css' %}">
 {% endblock %}
 {% block content %}
-<div class="container py-3" style="max-width: 1200px;">
-  <div id="kontrolori-content" class="kontrolori-report" hx-get="{% url 'kontrolori_prehled' %}" hx-trigger="every 60s" hx-swap="innerHTML">
+<section class="dashboard-surface" aria-labelledby="kontrolori-report-title">
+  <div id="kontrolori-content" class="container-xl px-0 kontrolori-report"
+       hx-get="{% url 'kontrolori_prehled' %}" hx-trigger="every 60s" hx-swap="innerHTML"
+       hx-include="#kontrolori-ukazatel" hx-sync="this:drop">
     {% include "orders/partials/kontrolori_prehled_content.html" %}
   </div>
-</div>
+</section>
 {% endblock %}

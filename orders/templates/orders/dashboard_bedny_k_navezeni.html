@@ -6,7 +6,7 @@
 {% endblock %}
 
 {% block content %}
-  <div id="dashboard-content"
+  <div id="dashboard-content" class="container-xl"
        hx-get="{% url 'dashboard_bedny_k_navezeni' %}"
       hx-trigger="every 60s"
        hx-swap="innerHTML">

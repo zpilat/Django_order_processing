@@ -1,0 +1,15 @@
+{% extends "orders/base.html" %}
+{% load static %}
+
+{% block title %}Přehled kamionů | HPM{% endblock %}
+
+{% block extra_head %}{{ block.super }}
+  <link rel="stylesheet" href="{% static 'orders/css/dashboard_bedny.css' %}">
+{% endblock %}
+
+{% block content %}
+  <section id="dashboard-content" class="dashboard-surface" aria-labelledby="kamiony-seznam-title"
+           hx-get="{% url 'dashboard_kamiony_seznam' %}?rok={{ rok }}" hx-trigger="every 60m" hx-swap="innerHTML">
+    {% include "orders/partials/dashboard_kamiony_seznam_content.html" %}
+  </section>
+{% endblock %}

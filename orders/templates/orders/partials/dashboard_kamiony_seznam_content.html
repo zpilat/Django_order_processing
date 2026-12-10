@@ -1,0 +1,87 @@
+<div class="container-xl px-0">
+  <header class="dashboard-heading">
+    <div>
+      <h1 id="kamiony-seznam-title">Přehled kamionů</h1>
+      <p>Jednotlivé příjmy a výdeje po měsících. Netto hmotnost beden s hlavním příznakem Fakturovat.</p>
+    </div>
+    <div class="dashboard-heading-actions">
+      <span class="dashboard-updated"><span class="dashboard-live-dot" aria-hidden="true"></span> Aktualizováno {{ current_time|date:"d.m.Y H:i" }} · obnova po 60 min</span>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        {% include "orders/partials/kamiony_rok_filter.html" with rok=rok dostupne_roky=dostupne_roky only %}
+        <a class="btn dashboard-back" href="{% url 'dashboard_kamiony' %}?rok={{ rok }}">Tok zboží</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="card dashboard-summary-card shadow-sm mb-3" aria-labelledby="kamiony-rocni-souhrn">
+    <div class="card-header py-2 py-sm-3">
+      <h2 id="kamiony-rocni-souhrn" class="h6 mb-0">Roční souhrn {{ rok }}</h2>
+    </div>
+    <dl class="card-body row row-cols-1 row-cols-sm-3 g-3 mb-0">
+      <div class="col">
+        <dt class="small text-body-secondary">Příjem</dt>
+        <dd class="fs-5 fw-semibold mb-0">{{ rocni_souhrn.prijem_kg|floatformat:"-1g" }} kg</dd>
+        <dd class="small text-body-secondary mb-0">Počet kamionů {{ rocni_souhrn.pocet_prijmu }}</dd>
+      </div>
+      <div class="col">
+        <dt class="small text-body-secondary">Výdej</dt>
+        <dd class="fs-5 fw-semibold mb-0">{{ rocni_souhrn.vydej_kg|floatformat:"-1g" }} kg</dd>
+        <dd class="small text-body-secondary mb-0">Počet kamionů {{ rocni_souhrn.pocet_vydeju }}</dd>
+      </div>
+      <div class="col">
+        <dt class="small text-body-secondary">Výdej − příjem</dt>
+        <dd class="fs-5 fw-semibold mb-0">{{ rocni_souhrn.rozdil_kg|floatformat:"-1g" }} kg</dd>
+      </div>
+    </dl>
+  </section>
+
+  {% if mesicni_karty %}
+    <nav class="d-flex flex-wrap align-items-center gap-2 mb-3" aria-label="Přejít na měsíc">
+      <span class="small text-body-secondary">Měsíce</span>
+      {% for mesic in mesicni_karty %}
+        <a class="btn dashboard-back" href="#kamiony-mesic-{{ mesic.datum|date:'m' }}">{{ mesic.datum|date:"m" }}</a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+
+  <div class="d-grid gap-3">
+    {% for mesic in mesicni_karty %}
+      {% with kod=mesic.datum|date:"m" %}
+        <section id="kamiony-mesic-{{ kod }}" class="card shadow-sm" aria-labelledby="kamiony-mesic-{{ kod }}-title">
+          <div class="card-header bg-body d-flex flex-wrap justify-content-between align-items-baseline gap-2 py-2 py-sm-3">
+            <h2 id="kamiony-mesic-{{ kod }}-title" class="h5 mb-0">{{ mesic.datum|date:"m/Y" }}</h2>
+            <span class="small text-body-secondary">Výdej − příjem <strong class="text-body">{{ mesic.rozdil_kg|floatformat:"-1g" }} kg</strong></span>
+          </div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-12 col-lg-6">
+                {% include "orders/partials/dashboard_kamiony_seznam_tabulka.html" with title="Příjem" table_id=kod|add:"-prijem" radky=mesic.prijmy only %}
+              </div>
+              <div class="col-12 col-lg-6">
+                {% include "orders/partials/dashboard_kamiony_seznam_tabulka.html" with title="Výdej" table_id=kod|add:"-vydej" radky=mesic.vydeje zobrazit_dl=True only %}
+              </div>
+            </div>
+          </div>
+          <div class="card-footer bg-white border-top-0 pt-0 pb-3">
+            <div class="row g-3">
+              <div class="col-6">
+                <dl class="bg-body-tertiary rounded-1 h-100 px-2 py-1 d-lg-flex justify-content-between align-items-baseline gap-2 mb-0">
+                  <dt class="small fw-semibold">Celkem příjem</dt>
+                  <dd class="fw-semibold mb-0">{{ mesic.prijem_kg|floatformat:"-1g" }} kg</dd>
+                </dl>
+              </div>
+              <div class="col-6">
+                <dl class="bg-body-tertiary rounded-1 h-100 px-2 py-1 d-lg-flex justify-content-between align-items-baseline gap-2 mb-0">
+                  <dt class="small fw-semibold">Celkem výdej</dt>
+                  <dd class="fw-semibold mb-0">{{ mesic.vydej_kg|floatformat:"-1g" }} kg</dd>
+                </dl>
+              </div>
+            </div>
+          </div>
+        </section>
+      {% endwith %}
+    {% empty %}
+      <p class="card card-body text-body-secondary mb-0">Pro zvolený rok nejsou evidované žádné kamiony.</p>
+    {% endfor %}
+  </div>
+</div>

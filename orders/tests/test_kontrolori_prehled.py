@@ -307,7 +307,40 @@ class KontroloriPrehledTests(KontrolaBednyTestBase):
             self.assertIn('no-store', response['Cache-Control'])
             partial = self.client.get(self.url, HTTP_HX_REQUEST='true')
             self.assertTemplateUsed(partial, 'orders/partials/kontrolori_prehled_content.html')
+            self.assertContains(partial, 'Za posledních 30 dní nebyly zaznamenány žádné dokončené kontroly.')
+            self.assertNotContains(partial, '<svg')
             self.assertNotContains(partial, '<html')
+
+    def test_comparison_ranks_inspectors_by_selected_metric_and_preserves_totals(self):
+        self.qualify(self.finisher)
+        self.qualify(self.user, '2026-11-18T10:00')
+        self.qualify(self.user, '2026-11-18T11:00')
+        self.event(KontrolaBedny, '2026-11-18T08:00', Release.NESHODA, kind='+')
+        self.event(KontrolaBedny, '2026-11-18T13:00', Release.UVOLNENO, user=self.finisher.pk)
+        self.rates(doba_prohyb=240)
+        self.measurement(Test.PROHYB_PO_KOULENI, '2026-11-18T14:00', user=self.finisher)
+        self.client.force_login(self.user)
+        with patch('orders.services.kontrolori_prehled_service.timezone.localdate', return_value=self.today):
+            for metric, selected, htmx, expected in (
+                ('neplatny', 'kontroly', 'false', [('kontrolor', 2, '100.00%'), ('Jan Novák', 1, '50.00%')]),
+                ('neshody', 'neshody', 'true', [('Jan Novák', 1, '100.00%'), ('kontrolor', 0, '0.00%')]),
+                ('doba', 'doba', 'true', [('Jan Novák', 240, '100.00%'), ('kontrolor', 0, '0.00%')]),
+            ):
+                with self.subTest(metric=metric):
+                    response = self.client.get(self.url, {'ukazatel': metric}, HTTP_HX_REQUEST=htmx)
+                    comparison = response.context['porovnani']
+                    self.assertEqual(comparison['selected'], selected)
+                    self.assertEqual([
+                        (row['name'], row['value'], row['width']) for row in comparison['rows']
+                    ], expected)
+                    self.assertContains(response, f'id="kontrolori-ukazatel" value="{selected}"')
+                    self.assertContains(response, '<table ', count=1)
+                    self.assertContains(response, '<h3 class="h6 text-break mb-0">Celkem</h3>')
+                    self.assertContains(response, '<h3 class="h6 text-break mb-0">Jan Novák</h3>')
+                    self.assertContains(response, '0:04:00')
+                    html = response.content.decode()
+                    self.assertLess(html.index('id="kontrolori-souhrn"'), html.index('id="kontrolori-porovnani"'))
+                    self.assertLess(html.index('id="kontrolori-porovnani"'), html.index('id="kontrolori-dny"'))
 
     def test_admin_detail_completion_is_marked_as_manual(self):
         self.bedna.stav_bedny = State.ZKONTROLOVANO
