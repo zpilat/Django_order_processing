@@ -232,7 +232,7 @@ Soubor používá **UTF-8 s BOM, oddělovač středník a konce řádků CRLF**,
 
 Po otevření se nejdřív zobrazí roční a měsíční tabulka. Týdenní přehled se pak automaticky načte na pozadí. Zobrazíte ho rozkliknutím **Průměrný denní výkon po týdnech**.
 
-Spojnicový graf nad týdenní tabulkou porovnává průměrný denní výkon pecí TQF XL1 a TQF XL2 v kg/den. Zobrazuje jen týdny, které už začaly, a hodnoty používá přímo z tabulky. Po najetí na bod uvidíte hodnoty obou pecí za daný týden.
+Spojnicové grafy nad měsíční a týdenní tabulkou porovnávají průměrný denní výkon pecí TQF XL1 a TQF XL2 v kg/den. Zobrazují jen měsíce a týdny, které už začaly, a hodnoty přebírají z příslušné tabulky. Po najetí na bod uvidíte hodnoty obou pecí za daný měsíc nebo týden.
 
 V denním detailu měsíce graf nad tabulkou zobrazuje skutečnou denní produkci obou pecí v kg za jednotlivé dny. Po najetí na bod uvidíte datum a hodnoty obou pecí. V aktuálním měsíci graf končí dneškem.
 

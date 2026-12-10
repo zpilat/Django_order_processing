@@ -2523,9 +2523,9 @@ def _vyroba_prostoj_kroky(start_day, end_day, device_codes):
             predchozi_krok = prvni_krok
 
 
-def _build_vyroba_history_chart(rows, *, weekly=False):
+def _build_vyroba_history_chart(rows, *, period):
     """Připraví společné měřítko pro obě pece z hodnot zobrazené tabulky."""
-    if weekly:
+    if period == 'week':
         samples = [
             (row['label'], f"Týden {row['label']} ({row['date_range']})", row['avg'])
             for row in rows if row['elapsed_days']
@@ -2536,6 +2536,19 @@ def _build_vyroba_history_chart(rows, *, weekly=False):
             'description': 'Průměrný počet kilogramů za den po uplynulých týdnech.',
             'empty_message': 'Pro graf zatím nejsou žádné uplynulé týdny.',
             'x_label': 'Týden',
+            'unit': 'kg/den',
+        }
+    elif period == 'month':
+        samples = [
+            (row['label'].split(' ', 1)[-1], row['label'], row['avg'])
+            for row in rows if row['elapsed_days']
+        ]
+        chart = {
+            'id': 'vyroba-mesice-chart',
+            'title': 'Průměrný denní výkon pecí',
+            'description': 'Průměrný počet kilogramů za den po měsících, které už začaly.',
+            'empty_message': 'Pro graf zatím nejsou žádné uplynulé měsíce.',
+            'x_label': 'Měsíc',
             'unit': 'kg/den',
         }
     else:
@@ -2554,7 +2567,7 @@ def _build_vyroba_history_chart(rows, *, weekly=False):
     magnitude = 10 ** (len(str(target_step)) - 1)
     tick_step = next(factor * magnitude for factor in (1, 2, 5, 10) if factor * magnitude >= target_step)
     last_index = len(samples) - 1
-    label_step = max(1, (last_index + 9) // 10)
+    label_step = 1 if period == 'month' else max(1, (last_index + 9) // 10)
     baseline_y, tick_height = 232, 50
     points = []
     unit = chart['unit']
@@ -2991,7 +3004,7 @@ def _build_vyroba_historie_context(
             'month': selected_month,
             'label': month_labels[selected_month - 1],
             'rows': day_rows,
-            'chart': _build_vyroba_history_chart(day_rows),
+            'chart': _build_vyroba_history_chart(day_rows, period='day'),
         }
 
     return {
@@ -3002,8 +3015,9 @@ def _build_vyroba_historie_context(
             'selected_month': selected_month,
             'yearly': yearly,
             'monthly_rows': monthly_rows,
+            'monthly_chart': _build_vyroba_history_chart(monthly_rows, period='month') if include_summary else None,
             'weekly_rows': weekly_rows,
-            'weekly_chart': _build_vyroba_history_chart(weekly_rows, weekly=True) if include_weekly else None,
+            'weekly_chart': _build_vyroba_history_chart(weekly_rows, period='week') if include_weekly else None,
             'month_detail': month_detail,
         },
         'db_table': 'dashboard_vyroba_historie',

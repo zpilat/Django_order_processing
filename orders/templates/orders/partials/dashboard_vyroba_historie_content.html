@@ -62,6 +62,7 @@
         Průměrný denní výkon po měsících
       </div>
       <div class="card-body p-2">
+        {% include "orders/partials/dashboard_vyroba_historie_graf.html" with chart=vyroba_historie.monthly_chart only %}
         <div class="table-responsive">
           <table class="table table-sm align-middle mb-0">
             <thead>

@@ -6013,6 +6013,10 @@ class VyrobaDashboardContextTests(TestCase):
 		self.assertEqual(monthly_rows[0]["prostoj_avg"]["total_display"], "2,6")
 		self.assertEqual(weekly_rows[0]["prostoj_avg"]["total_display"], "2,6")
 
+		monthly_chart = ctx["vyroba_historie"]["monthly_chart"]
+		self.assertEqual([point["label"] for point in monthly_chart["points"]], ["Leden"])
+		self.assertTrue(monthly_chart["points"][0]["tooltip"].endswith("XL1 100 kg/den · XL2 50 kg/den"))
+
 		chart = ctx["vyroba_historie"]["weekly_chart"]
 		self.assertEqual([point["label"] for point in chart["points"]], ["01", "02"])
 		first_week, second_week = chart["points"]
@@ -6206,6 +6210,15 @@ class VyrobaHistorieViewTests(ViewsTestBase):
 		self.assertEqual(resp.context["vyroba_historie"]["weekly_rows"], [])
 		self.assertTemplateNotUsed(resp, "orders/partials/dashboard_vyroba_historie_tydny.html")
 		self.assertNotContains(resp, 'id="vyroba-tydny-chart-title"')
+
+		fragment = self.client.get(url, {"rok": year}, headers={"HX-Request": "true"})
+		chart_title = 'id="vyroba-mesice-chart-title"'
+		month_detail_url = reverse("dashboard_vyroba_historie_mesic")
+		for response in (resp, fragment):
+			self.assertContains(response, chart_title, count=1)
+			self.assertContains(response, '<polyline ', count=2)
+			content = response.content.decode()
+			self.assertLess(content.index(chart_title), content.index(month_detail_url))
 
 	def test_historie_weekly_request_returns_the_weekly_table_and_chart(self):
 		resp = self.client.get(
