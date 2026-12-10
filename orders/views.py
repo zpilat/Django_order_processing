@@ -2523,6 +2523,63 @@ def _vyroba_prostoj_kroky(start_day, end_day, device_codes):
             predchozi_krok = prvni_krok
 
 
+def _build_vyroba_line_chart(labels, series, *, show_all_labels=False, fit_y_axis=False):
+    """Rozloží řady na společných osách a spojí dostupné body."""
+    values = [value for _, _, samples in series for value, _ in samples if value is not None]
+    axis_minimum, axis_maximum = 0, max(values, default=0)
+    if fit_y_axis:
+        minimum = min(values, default=0)
+        spread = axis_maximum - minimum
+        # Rezerva 4 % na každé straně nechá celý bod uvnitř grafu.
+        padding = max(1, (spread + 24) // 25)
+        axis_minimum = minimum - padding
+        axis_maximum += padding
+
+    target_step = max(1, (axis_maximum - axis_minimum + 3) // 4)
+    magnitude = 10 ** (len(str(target_step)) - 1)
+    tick_step = next(factor * magnitude for factor in (1, 2, 5, 10) if factor * magnitude >= target_step)
+    if not fit_y_axis:
+        axis_maximum = 4 * tick_step
+    first_tick = (axis_minimum + tick_step - 1) // tick_step * tick_step
+
+    def y_position(value):
+        return f'{232 - 200 * (value - axis_minimum) / (axis_maximum - axis_minimum):.2f}'
+
+    last_index = len(labels) - 1
+    label_step = 1 if show_all_labels else max(1, (last_index + 9) // 10)
+    x_positions = [
+        f'{70 + (630 * index / last_index if last_index else 315):.2f}'
+        for index in range(len(labels))
+    ]
+    axis_labels = [
+        {'x': x, 'text': label}
+        for index, (x, label) in enumerate(zip(x_positions, labels))
+        if index == last_index or (index % label_step == 0 and index <= last_index - label_step)
+    ]
+    chart_series = []
+    for label, color, samples in series:
+        points = [
+            {'x': x, 'y': y_position(value), 'tooltip': tooltip}
+            for x, (value, tooltip) in zip(x_positions, samples, strict=True)
+            if value is not None
+        ]
+        if points:
+            chart_series.append({
+                'label': label, 'color': color,
+                'line': ' '.join(f"{point['x']},{point['y']}" for point in points),
+                'points': points,
+            })
+
+    return {
+        'series': chart_series,
+        'axis_labels': axis_labels,
+        'ticks': [
+            {'y': y_position(tick), 'label': _format_kg(tick)}
+            for tick in range(first_tick, axis_maximum + 1, tick_step)
+        ],
+    }
+
+
 def _build_vyroba_history_chart(rows, *, period):
     """Připraví společné měřítko pro obě pece z hodnot zobrazené tabulky."""
     if period == 'week':
@@ -2562,38 +2619,24 @@ def _build_vyroba_history_chart(rows, *, period):
             'unit': 'kg',
         }
 
-    maximum = max((max(values['xl1'], values['xl2']) for _, _, values in samples), default=0)
-    target_step = max(1, (maximum + 3) // 4)
-    magnitude = 10 ** (len(str(target_step)) - 1)
-    tick_step = next(factor * magnitude for factor in (1, 2, 5, 10) if factor * magnitude >= target_step)
-    last_index = len(samples) - 1
-    label_step = 1 if period == 'month' else max(1, (last_index + 9) // 10)
-    baseline_y, tick_height = 232, 50
-    points = []
+    labels = []
+    xl1_samples, xl2_samples = [], []
     unit = chart['unit']
-    for index, (label, tooltip_label, values) in enumerate(samples):
-        x = 70 + (630 * index / last_index if last_index else 315)
-        points.append({
-            'x': f'{x:.2f}',
-            'xl1_y': f"{baseline_y - tick_height * values['xl1'] / tick_step:.2f}",
-            'xl2_y': f"{baseline_y - tick_height * values['xl2'] / tick_step:.2f}",
-            'label': label,
-            'show_label': index == last_index or (index % label_step == 0 and index <= last_index - label_step),
-            'tooltip': (
-                f"{tooltip_label} · "
-                f"XL1 {values['xl1_display']} {unit} · XL2 {values['xl2_display']} {unit}"
-            ),
-        })
+    for label, tooltip_label, values in samples:
+        labels.append(label)
+        tooltip = (
+            f"{tooltip_label} · "
+            f"XL1 {values['xl1_display']} {unit} · XL2 {values['xl2_display']} {unit}"
+        )
+        xl1_samples.append((values['xl1'], tooltip))
+        xl2_samples.append((values['xl2'], tooltip))
 
     return {
         **chart,
-        'points': points,
-        'xl1_line': ' '.join(f"{point['x']},{point['xl1_y']}" for point in points),
-        'xl2_line': ' '.join(f"{point['x']},{point['xl2_y']}" for point in points),
-        'ticks': [
-            {'y': baseline_y - index * tick_height, 'label': _format_kg(index * tick_step)}
-            for index in range(5)
-        ],
+        **_build_vyroba_line_chart(
+            labels, [('TQF XL1', '#214290', xl1_samples), ('TQF XL2', '#aa491b', xl2_samples)],
+            show_all_labels=period == 'month',
+        ),
     }
 
 
@@ -3025,31 +3068,31 @@ def _build_vyroba_historie_context(
     }
 
 
-def _build_rovnani_chart(rows, value_key, title, unit, x_label):
+def _build_rovnani_chart(rows, *, chart_id, title, x_label):
     """Souřadnice spojnicového grafu; SVG funguje i při obnovení přes HTMX."""
-    maximum = max((int(row[value_key]) for row in rows), default=0)
+    maximum = max((row['count'] for row in rows), default=0)
     # Horní hranice je násobek čtyř, aby všech pět popisků osy Y bylo celé číslo.
     scale = max(4, ((maximum + 3) // 4) * 4)
     points = []
     label_step = max(1, (len(rows) + 11) // 12)
     for index, row in enumerate(rows):
-        value = int(row[value_key])
-        x = 60 + (index * 640 / (len(rows) - 1) if len(rows) > 1 else 320)
-        y = 250 - (value / scale) * 210
-        display = str(value)
+        value = row['count']
+        x = 70 + (index * 630 / (len(rows) - 1) if len(rows) > 1 else 315)
+        y = 232 - (value / scale) * 200
         label = row['label']
+        axis_label = label[:5] if x_label == 'Den' else label.split(' - ', 1)[-1]
         detail = f" ({row['date_range']})" if 'date_range' in row else ''
         points.append({
             'x': f'{x:.2f}', 'y': f'{y:.2f}',
-            'label': label if x_label == 'Týden' else label[:5],
+            'label': axis_label,
             'show_label': index % label_step == 0 or index == len(rows) - 1,
-            'tooltip': f'{x_label} {label}{detail}: {display} {unit}',
+            'tooltip': f'{x_label} {label}{detail}: {value} beden',
         })
     return {
-        'title': title, 'unit': unit, 'x_label': x_label, 'points': points,
+        'id': chart_id, 'title': title, 'unit': 'beden', 'x_label': x_label, 'points': points,
         'line': ' '.join(f"{point['x']},{point['y']}" for point in points),
         'ticks': [
-            {'y': str(250 - index * 52.5), 'label': str(scale * index // 4)}
+            {'y': 232 - index * 50, 'label': str(scale * index // 4)}
             for index in range(5)
         ],
     }
@@ -3147,14 +3190,18 @@ def _build_rovnani_historie_context(year_value=None, month_value=None, today_val
             current += timedelta(days=1)
         month_detail = {'label': month_labels[selected_month - 1], 'rows': rows}
 
+    monthly_chart = _build_rovnani_chart(
+        monthly_rows[:elapsed_end.month], chart_id='rovnani-mesice-chart',
+        title=f'Vývoj počtu vyrovnaných beden po měsících – {selected_year}', x_label='Měsíc',
+    )
     weekly_chart = _build_rovnani_chart(
-        [row for row in weekly_rows if row['elapsed']], 'count',
-        f'Vývoj počtu vyrovnaných beden po týdnech – {selected_year}', 'beden', 'Týden',
+        [row for row in weekly_rows if row['elapsed']], chart_id='rovnani-tydny-chart',
+        title=f'Vývoj počtu vyrovnaných beden po týdnech – {selected_year}', x_label='Týden',
     )
     if month_detail is not None:
         month_detail['chart'] = _build_rovnani_chart(
-            month_detail['rows'], 'count',
-            f"Vývoj denního počtu beden – {month_detail['label']} {selected_year}", 'beden', 'Den',
+            month_detail['rows'], chart_id='rovnani-dny-chart',
+            title=f"Vývoj denního počtu beden – {month_detail['label']} {selected_year}", x_label='Den',
         )
 
     return {
@@ -3164,12 +3211,33 @@ def _build_rovnani_historie_context(year_value=None, month_value=None, today_val
             'available_years': available_years,
             'yearly': period_summary(year_start, year_end),
             'monthly_rows': monthly_rows,
+            'monthly_chart': monthly_chart,
             'weekly_rows': weekly_rows,
             'weekly_chart': weekly_chart,
             'month_detail': month_detail,
         },
         'db_table': 'dashboard_rovnani_historie',
         'current_time': timezone.now(),
+    }
+
+
+def _build_vyroba_zakaznici_vyuziti_chart(weeks, total_week_values, year):
+    elapsed_weeks = [week for week in weeks if week['elapsed_days']]
+    labels = [week['label'] for week in elapsed_weeks]
+    samples = [
+        (item['value'] or None,
+         f"Týden {week['label']} ({week['date_range']}) · CELKEM {item['display']} kg/rošt")
+        for week, item in zip(elapsed_weeks, total_week_values)
+    ]
+
+    return {
+        'id': 'vyroba-zakaznici-chart',
+        'title': f'Celkové využití roštů po týdnech v roce {year}',
+        'description': 'Týdenní hodnoty z řádku CELKEM.',
+        'empty_message': 'Pro zvolený rok zatím nejsou žádné hodnoty využití roštů.',
+        'x_label': 'Týden',
+        'unit': 'kg/rošt',
+        **_build_vyroba_line_chart(labels, [('CELKEM', '#214290', samples)], fit_y_axis=True),
     }
 
 
@@ -3442,6 +3510,7 @@ def _build_vyroba_zakaznici_vyuziti_context(year_value=None, today_value=None):
             },
             'weeks': weeks,
             'customer_rows': customer_rows,
+            'chart': _build_vyroba_zakaznici_vyuziti_chart(weeks, total_week_values, selected_year),
             'total_row': {
                 'label': 'CELKEM',
                 'weeks': total_week_values,

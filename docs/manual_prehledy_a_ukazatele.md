@@ -230,7 +230,7 @@ Soubor používá **UTF-8 s BOM, oddělovač středník a konce řádků CRLF**,
 
 **Historie výroby** (`/dashboard/vyroba/historie/`) používá stejná zařízení a pravidlo prvního použití bedny jako Přehled výroby. Zvolte rok; přes měsíc otevřete denní detail.
 
-Po otevření se nejdřív zobrazí roční a měsíční tabulka. Týdenní přehled se pak automaticky načte na pozadí. Zobrazíte ho rozkliknutím **Průměrný denní výkon po týdnech**.
+Po otevření se nejdřív zobrazí roční a měsíční tabulka. Týdenní přehled se pak automaticky načte a zobrazí pod nimi v části **Průměrný denní výkon po týdnech**.
 
 Spojnicové grafy nad měsíční a týdenní tabulkou porovnávají průměrný denní výkon pecí TQF XL1 a TQF XL2 v kg/den. Zobrazují jen měsíce a týdny, které už začaly, a hodnoty přebírají z příslušné tabulky. Po najetí na bod uvidíte hodnoty obou pecí za daný měsíc nebo týden.
 
@@ -262,6 +262,8 @@ Při chybějícím předchozím konci nebo nevyhodnotitelné prodlevě se prosto
 
 **Využití roštů dle zákazníků** (`/dashboard/vyroba/zakaznici-vyuziti/`) uvádí **kg/rošt**, nikoli procento fyzické kapacity pece. Zahrnuje XL1 a XL2, po týdnech a za zvolený rok.
 
+Spojnicový graf ve stejné kartě nad tabulkou zobrazuje týdenní hodnoty z řádku **CELKEM**. Hodnoty jednotlivých zákazníků najdete v tabulce. Graf zahrnuje týdny, které už začaly. Týdny s pomlčkou v řádku **CELKEM** zůstanou bez bodu a čára přes ně spojí nejbližší dostupné hodnoty. Svislá osa se přizpůsobí nejnižší a nejvyšší zobrazené hodnotě vybraného roku a nechá kolem bodů malou rezervu. Po najetí na bod uvidíte přesnou hodnotu a rozsah týdne.
+
 1. Hmotnost zákazníka pochází z prvních použití jeho beden na zařízení, stejně jako ve výrobní historii.
 2. V každém kroku se sečtou zadaná procenta všech řádků beden z DB. Zákazník dostane podíl kroku podle svých procent / celkových procent těchto řádků.
 3. Za období se sečtou zákaznické podíly kroků. **Kg/rošt zákazníka = jeho hmotnost / jeho součet podílů kroků.** Při nulovém nebo chybějícím podílu výpočet vrátí 0; nulové výsledky tato tabulka zobrazuje pomlčkou.
@@ -274,6 +276,8 @@ Podíly se odvozují z evidovaných procent řádků beden, nikoli z jejich kg. 
 ## 9. Historie rovnání: jedinečné bedny za období
 
 **Historie rovnání** (`/dashboard/rovnani/historie/`) vyhledává skutečné historické přechody pole Rovnání na **Vyrovnaná**. Datum výkonu je datum zápisu změny do historie, nikoli datum založení bedny nebo začátku fyzického rovnání.
+
+Nad měsíční, týdenní i denní tabulkou je ve stejné kartě spojnicový graf. Každý bod ukazuje počet různých vyrovnaných beden z příslušného řádku tabulky. Grafy zobrazují pouze období, která už začala. Denní přehled otevřete kliknutím na měsíc.
 
 - V každém dni, týdnu, měsíci a roce se stejná bedna počítá **jen jednou v rámci daného období**.
 - Roční součet se proto nemusí rovnat součtu měsíčních a měsíční součet součtu denních. Bedna opakovaně vyrovnaná ve dvou dnech může být v obou denních řádcích, ale měsíčně jen jednou.

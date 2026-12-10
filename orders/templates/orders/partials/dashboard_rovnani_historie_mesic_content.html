@@ -16,6 +16,7 @@
         Denní rovnání - {{ rovnani_historie.month_detail.label }} {{ rovnani_historie.selected_year }}
       </div>
       <div class="card-body p-2">
+        {% include "orders/partials/rovnani_historie_chart.html" with chart=rovnani_historie.month_detail.chart only %}
         <table class="table table-sm align-middle mb-0">
           <thead>
             <tr>
@@ -38,5 +39,3 @@
     </div>
   </div>
 </div>
-
-{% include "orders/partials/rovnani_historie_chart.html" with chart=rovnani_historie.month_detail.chart only %}

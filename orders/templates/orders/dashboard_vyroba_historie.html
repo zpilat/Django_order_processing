@@ -22,10 +22,10 @@
 
   <div class="row justify-content-center mx-0" style="font-family: 'Liberation Sans', Arial;">
     <div class="col-12 col-xl-8 mb-3">
-      <details id="vyroba-historie-tydny" class="card shadow-sm"{% if show_weekly %} open{% endif %}>
-        <summary class="card-header fw-bold" style="background-color: #ffde17; color: #214290;">
+      <section id="vyroba-historie-tydny" class="card shadow-sm" aria-labelledby="vyroba-historie-tydny-title">
+        <h4 id="vyroba-historie-tydny-title" class="card-header h6 fw-bold" style="background-color: #ffde17; color: #214290;">
           Průměrný denní výkon po týdnech
-        </summary>
+        </h4>
         <div hx-get="{% url 'dashboard_vyroba_historie' %}?rok={{ vyroba_historie.selected_year }}&amp;tydny=1"
              hx-trigger="{% if not show_weekly %}load delay:200ms, {% endif %}every 60m"
              hx-swap="innerHTML">
@@ -38,7 +38,7 @@
             </div>
           {% endif %}
         </div>
-      </details>
+      </section>
     </div>
   </div>
 {% endblock %}

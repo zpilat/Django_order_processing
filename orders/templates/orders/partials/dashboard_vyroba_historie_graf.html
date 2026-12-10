@@ -1,20 +1,18 @@
 <figure class="border rounded-3 bg-body-tertiary mb-3 p-3">
   <figcaption class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
     <span id="{{ chart.id }}-title" class="fw-semibold">{{ chart.title }}</span>
-    {% if chart.points %}
+    {% if chart.series|length > 1 %}
       <div class="d-flex flex-wrap gap-3 small">
-        <span class="text-nowrap">
-          <span class="d-inline-block align-middle me-1" style="width: 1.5rem; border-top: 3px solid #214290;" aria-hidden="true"></span>
-          TQF XL1
-        </span>
-        <span class="text-nowrap">
-          <span class="d-inline-block align-middle me-1" style="width: 1.5rem; border-top: 3px solid #aa491b;" aria-hidden="true"></span>
-          TQF XL2
-        </span>
+        {% for series in chart.series %}
+          <span>
+            <span class="d-inline-block align-middle me-1" style="width: 1.5rem; border-top: 3px solid {{ series.color }};" aria-hidden="true"></span>
+            {{ series.label }}
+          </span>
+        {% endfor %}
       </div>
     {% endif %}
   </figcaption>
-  {% if chart.points %}
+  {% if chart.series %}
     <div class="overflow-auto" tabindex="0" role="region" aria-labelledby="{{ chart.id }}-title">
       <svg viewBox="0 0 740 287" role="img" aria-labelledby="{{ chart.id }}-title"
            aria-describedby="{{ chart.id }}-description" style="display: block; width: 100%; min-width: 480px; height: auto;">
@@ -25,18 +23,16 @@
           <text x="60" y="{{ tick.y }}" text-anchor="end" dominant-baseline="middle" fill="#495057" font-size="12">{{ tick.label }}</text>
         {% endfor %}
         <path d="M70 32 V232 H700" fill="none" stroke="#adb5bd" />
-        <polyline points="{{ chart.xl1_line }}" fill="none" stroke="#214290" stroke-width="2.5" stroke-linejoin="round" />
-        <polyline points="{{ chart.xl2_line }}" fill="none" stroke="#aa491b" stroke-width="2.5" stroke-linejoin="round" />
-        {% for point in chart.points %}
-          <circle cx="{{ point.x }}" cy="{{ point.xl1_y }}" r="4" fill="white" stroke="#214290" stroke-width="1.7">
-            <title>{{ point.tooltip }}</title>
-          </circle>
-          <circle cx="{{ point.x }}" cy="{{ point.xl2_y }}" r="4" fill="white" stroke="#aa491b" stroke-width="1.7">
-            <title>{{ point.tooltip }}</title>
-          </circle>
-          {% if point.show_label %}
-            <text x="{{ point.x }}" y="252" text-anchor="middle" fill="#495057" font-size="12">{{ point.label }}</text>
-          {% endif %}
+        {% for series in chart.series %}
+          <polyline points="{{ series.line }}" fill="none" stroke="{{ series.color }}" stroke-width="2.5" stroke-linejoin="round" />
+          {% for point in series.points %}
+            <circle cx="{{ point.x }}" cy="{{ point.y }}" r="4" fill="white" stroke="{{ series.color }}" stroke-width="1.7">
+              <title>{{ point.tooltip }}</title>
+            </circle>
+          {% endfor %}
+        {% endfor %}
+        {% for label in chart.axis_labels %}
+          <text x="{{ label.x }}" y="252" text-anchor="middle" fill="#495057" font-size="12">{{ label.text }}</text>
         {% endfor %}
         <text x="385" y="278" text-anchor="middle" fill="#495057" font-size="12">{{ chart.x_label }}</text>
       </svg>

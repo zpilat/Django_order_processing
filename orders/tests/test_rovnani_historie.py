@@ -196,6 +196,8 @@ class RovnaniHistorieTests(ViewsTestBase):
         data = self.context(today=date(2026, 1, 7))
         self.assertEqual(data['weekly_rows'][1]['workdays'], 3)
         self.assertEqual(data['weekly_rows'][1]['avg'], Decimal('0.33'))
+        self.assertEqual([point['label'] for point in data['monthly_chart']['points']], ['Leden'])
+        self.assertTrue(data['monthly_chart']['points'][0]['tooltip'].endswith(': 1 beden'))
         self.assertEqual(len(data['weekly_chart']['points']), 2)
         self.assertIn('1 beden', data['weekly_chart']['points'][-1]['tooltip'])
         self.assertEqual(
@@ -218,6 +220,7 @@ class RovnaniHistorieTests(ViewsTestBase):
         self.assertEqual(data['available_years'], [2026, 2024])
         self.assertEqual(data['yearly']['workdays'], 262)
         self.assertEqual(data['monthly_rows'][1]['workdays'], 21)
+        self.assertEqual(len(data['monthly_chart']['points']), 12)
         self.assertEqual(len(data['month_detail']['rows']), 29)
         self.assertEqual(data['month_detail']['rows'][-1]['count'], 1)
         self.assertEqual(data['month_detail']['rows'][-2]['count'], 0)
@@ -249,12 +252,22 @@ class RovnaniHistorieTests(ViewsTestBase):
                     template = f'orders/partials/{name}_content.html' if htmx else f'orders/{name}.html'
                     self.assertTemplateUsed(response, template)
                     self.assertContains(response, 'Vyrovnané bedny')
-                    self.assertContains(response, '<svg ', count=1)
-                    self.assertContains(response, '<polyline points="')
                     if name == 'dashboard_rovnani_historie':
+                        chart_ids = ('rovnani-mesice-chart', 'rovnani-tydny-chart')
                         self.assertContains(response, f'{reverse("dashboard_rovnani_historie_mesic")}?rok={year}&mesic=1')
                     else:
+                        chart_ids = ('rovnani-dny-chart',)
                         self.assertNotContains(response, 'beden/den')
+                    self.assertContains(response, '<polyline points="', count=len(chart_ids))
+                    content = response.content.decode()
+                    for chart_id in chart_ids:
+                        title = f'id="{chart_id}-title"'
+                        self.assertContains(response, title, count=1)
+                        title_start = content.index(title)
+                        figure_start = content.rindex('<figure ', 0, title_start)
+                        figure_end = content.index('</figure>', title_start) + len('</figure>')
+                        self.assertTrue(content[:figure_start].rstrip().endswith('<div class="card-body p-2">'))
+                        self.assertTrue(content[figure_end:].lstrip().startswith('<table '))
 
     def test_invalid_month_redirects_and_anonymous_user_requires_login(self):
         year = timezone.localdate().year
