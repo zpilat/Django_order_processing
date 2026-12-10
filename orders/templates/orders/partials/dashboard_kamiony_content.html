@@ -1,93 +1,92 @@
-{% load custom_filters %}
-
-<div class="row flex-nowrap justify-content-center overflow-auto">
-  <div class="col-xxl-8 col-xl-10 col-lg-12 col-md-12 col-sm-12 mb-4">
-    <div class="alert" role="alert" style="background-color: #214290; color: #ffde17; font-family: 'Liberation Sans', Arial;">
-      <div class="d-flex align-items-center justify-content-between mb-2">
-        <h3 class="mb-0">Přehled měsíčních a ročních příjmů a výdejů dle jednotlivých zákazníků.</h3>
-        <a class="btn btn-secondary" style="color: #ffde17;" href="{% url 'admin:orders_bedna_changelist' %}">Návrat</a>
-      </div>      
-      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-        <h6 class="mb-0">Naposledy aktualizováno: {{ current_time|date:"d.m.Y H:i" }}</h6>
+<div class="container-xl px-0">
+  <header class="dashboard-heading">
+    <div>
+      <h1 id="kamiony-dashboard-title">Přehled kamionů</h1>
+      <p>Příjem, zpracování a výdej podle zákazníků.</p>
+    </div>
+    <div class="dashboard-heading-actions">
+      <span class="dashboard-updated"><span class="dashboard-live-dot" aria-hidden="true"></span> Aktualizováno {{ current_time|date:"d.m.Y H:i" }} · obnova po 60 min</span>
+      <div class="d-flex flex-wrap align-items-center gap-2">
         <form method="get" class="d-flex align-items-center gap-2">
-          <label for="rok" class="mb-0">Rok:</label>
-          <select id="rok" name="rok" class="form-select form-select-sm" style="width: auto;">
+          <label for="rok" class="small fw-semibold">Rok</label>
+          <select id="rok" name="rok" class="form-select form-select-sm w-auto">
             {% for dostupny_rok in dostupne_roky %}
               <option value="{{ dostupny_rok }}" {% if dostupny_rok == rok %}selected{% endif %}>{{ dostupny_rok }}</option>
             {% endfor %}
           </select>
-          <button type="submit" class="btn btn-sm btn-light">Zobrazit</button>
+          <button type="submit" class="btn dashboard-back">Zobrazit</button>
         </form>
+        <a class="btn dashboard-back" href="{% url 'admin:orders_bedna_changelist' %}">Návrat na seznam beden</a>
       </div>
     </div>
+  </header>
 
-    <table class="table table-sm align-middle mb-3 text-center" style="font-family: 'Liberation Sans', Arial;">
-      <thead>
-        <tr style="font-size: 1.1rem;">
-          <th colspan="3" class="fw-bold" style="background-color: #ffde17; color: #214290;">Příjem a výdej {{ prumery_14_dni.start_date|date:"d.m.Y" }} - {{ prumery_14_dni.end_date|date:"d.m.Y" }}</th>
-        </tr>
-        <tr>
-          <th style="background-color: #214290; color: #ffde17;"></th>
-          <th style="background-color: #214290; color: #ffde17;">Průměr / den [t]</th>
-          <th style="background-color: #214290; color: #ffde17;">Počet kamionů</th>
-        </tr>
-      </thead>
-      <tbody class="table-striped">
-        <tr>
-          <th>IMPORT</th>
-          <td>{{ prumery_14_dni.import_t|floatformat:1 }}</td>
-          <td>{{ prumery_14_dni.import_kamiony|floatformat:1 }}</td>
-        </tr>
-        <tr>
-          <th>EXPORT</th>
-          <td>{{ prumery_14_dni.export_t|floatformat:1 }}</td>
-          <td>{{ prumery_14_dni.export_kamiony|floatformat:1 }}</td>
-        </tr>
-      </tbody>
-    </table>
+  <section class="mb-4" aria-labelledby="kamiony-kratky-souhrn">
+    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+      <h2 id="kamiony-kratky-souhrn" class="h6 mb-0">Posledních 14 dní</h2>
+      <span class="small text-body-secondary">{{ prumery_14_dni.start_date|date:"d.m.Y" }} – {{ prumery_14_dni.end_date|date:"d.m.Y" }}</span>
+    </div>
+    <div class="row g-2 g-sm-3">
+      <div class="col-6">
+        <div class="card h-100 shadow-sm">
+          <div class="card-body">
+            <h3 class="h6 mb-2" style="color: #214290;">Příjem</h3>
+            <p class="mb-1"><strong class="fs-3 lh-1">{{ prumery_14_dni.import_t|floatformat:"1g" }}</strong> <span class="small text-body-secondary">t / den</span></p>
+            <p class="small text-body-secondary mb-0"><strong class="text-body">{{ prumery_14_dni.import_kamiony|floatformat:"1g" }}</strong> přepočtených kamionů po 18 t</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-6">
+        <div class="card h-100 shadow-sm">
+          <div class="card-body">
+            <h3 class="h6 mb-2" style="color: #a65319;">Výdej</h3>
+            <p class="mb-1"><strong class="fs-3 lh-1">{{ prumery_14_dni.export_t|floatformat:"1g" }}</strong> <span class="small text-body-secondary">t / den</span></p>
+            <p class="small text-body-secondary mb-0"><strong class="text-body">{{ prumery_14_dni.export_kamiony|floatformat:"1g" }}</strong> přepočtených kamionů po 18 t</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
-    <table class="table table-sm align-middle mb-0 text-center" style="table-layout: fixed; width: 100%;">
-      <colgroup>
-        <col span="7" style="width: 14.2857%;">
-      </colgroup>
-      <thead>
-        <tr style="font-size: 1.2rem;">
-          <th colspan="7" class="fw-bold" style="background-color: #ffde17; color: #214290;">Příjem, výdej a zpracování (kg)</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for mesic, mesicni_data in mesicni_pohyby.items %}
-          <tr>
-            <th colspan="7" style="background-color: #ffde17; color: #214290;">{{ mesic }} - {{ rok }}</th>
-          </tr>
-          <tr>
-            <th style="background-color: #214290; color: #ffde17;">Zákazník</th>
-            <th style="background-color: #214290; color: #ffde17;">Příjem&nbsp;(kg)</th>
-            <th style="background-color: #214290; color: #ffde17;">Zpracováno&nbsp;(kg)</th>            
-            <th style="background-color: #214290; color: #ffde17;">Výdej&nbsp;(kg)</th>
-            <th style="background-color: #214290; color: #ffde17;">Rozdíl (kg)<br>(příjem - výdej)</th>     
-            <th style="background-color: #214290; color: #ffde17;">Křivých % ze<br> zpracovaných</th>                   
-            <th style="background-color: #214290; color: #ffde17;">Křivých %<br>z výdeje</th>
-          </tr>
-            {% for zakaznik, data in mesicni_data.items %}
-              {% if forloop.last %}
-                <tr class="table-secondary">
-              {% elif forloop.counter|divisibleby:2 %}
-                <tr class="table-light">
-              {% else %}
-                <tr>
-              {% endif %}
-                <td>{{ zakaznik }}</td>
-                <td>{{ data.prijem|floatformat:"0g" }}</td>
-                <td>{{ data.zpracovano|floatformat:"0g" }}</td>                
-                <td>{{ data.vydej|floatformat:"0g" }}</td>
-                <td>{{ data.rozdil|floatformat:"0g" }}</td>                           
-                <td>{{ data.procento_krivych_zpracovanych|floatformat:0|default:"-" }}</td>
-                <td>{{ data.procento_krivych|floatformat:0|default:"-" }}</td>                     
+  {% include "orders/partials/dashboard_kamiony_chart.html" with chart=mesicni_graf year=rok only %}
+
+  <div class="d-grid gap-3">
+    {% for karta in karty_pohybu %}
+      <section class="card shadow-sm{% if not karta.date %} kamiony-year-summary{% endif %}" aria-labelledby="kamiony-pohyby-{{ forloop.counter }}">
+        <div class="card-header py-2 py-sm-3{% if karta.date %} bg-body{% endif %}">
+          <h2 id="kamiony-pohyby-{{ forloop.counter }}" class="h6 mb-0">
+            {% if karta.date %}{{ karta.date|date:"m/Y" }}{% else %}Roční souhrn {{ rok }}{% endif %}
+          </h2>
+        </div>
+        <div class="table-responsive" tabindex="0" role="region" aria-labelledby="kamiony-pohyby-{{ forloop.counter }}">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light small">
+              <tr>
+                <th scope="col" class="ps-3">Zákazník</th>
+                <th scope="col" class="text-end">Příjem&nbsp;(kg)</th>
+                <th scope="col" class="text-end">Zpracováno&nbsp;(kg)</th>
+                <th scope="col" class="text-end">Výdej&nbsp;(kg)</th>
+                <th scope="col" class="text-end text-nowrap">Rozdíl (kg)<br><span class="fw-normal">(příjem − výdej)</span></th>
+                <th scope="col" class="text-end">Křivých % ze<br>zpracovaných</th>
+                <th scope="col" class="text-end pe-3">Křivých %<br>z výdeje</th>
               </tr>
-            {% endfor %}
-        {% endfor %}
-      </tbody>
-    </table>    
+            </thead>
+            <tbody>
+              {% for zakaznik, data in karta.rows.items %}
+                <tr{% if zakaznik == "CELKEM" %} class="table-secondary fw-semibold"{% endif %}>
+                  <th scope="row" class="ps-3">{{ zakaznik }}</th>
+                  <td class="text-end text-nowrap">{{ data.prijem|floatformat:"0g" }}</td>
+                  <td class="text-end text-nowrap">{{ data.zpracovano|floatformat:"0g" }}</td>
+                  <td class="text-end text-nowrap">{{ data.vydej|floatformat:"0g" }}</td>
+                  <td class="text-end text-nowrap">{{ data.rozdil|floatformat:"0g" }}</td>
+                  <td class="text-end">{{ data.procento_krivych_zpracovanych|floatformat:0|default:"-" }}</td>
+                  <td class="text-end pe-3">{{ data.procento_krivych|floatformat:0|default:"-" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {% endfor %}
   </div>
 </div>

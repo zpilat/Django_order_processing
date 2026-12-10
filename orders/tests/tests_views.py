@@ -2703,6 +2703,18 @@ class DashboardKamionyViewTests(ViewsTestBase):
 			yearly_total["procento_krivych_zpracovanych"],
 			Decimal("5") / Decimal("7") * Decimal("100"),
 		)
+		chart = resp.context["mesicni_graf"]
+		chart_month = chart["months"][month - 1]
+		chart_weights = {bar["label"]: bar["weight"] for bar in chart_month["bars"]}
+		self.assertEqual(chart_weights, {
+			"Příjem": monthly_total["prijem"],
+			"Zpracováno": monthly_total["zpracovano"],
+			"Výdej": monthly_total["vydej"],
+		})
+		self.assertContains(resp, f"{month:02d}/{year} · Zpracováno 7 kg")
+		tallest_bar = max(Decimal(bar["height"]) for entry in chart["months"] for bar in entry["bars"])
+		self.assertEqual(tallest_bar, Decimal("184.615"))
+		self.assertEqual(chart["ticks"][0]["tonnes"], 0)
 
 	def test_processed_columns_are_rendered_in_table_order(self):
 		resp = self.client.get(reverse("dashboard_kamiony"))
@@ -2714,14 +2726,17 @@ class DashboardKamionyViewTests(ViewsTestBase):
 			"Příjem&nbsp;(kg)",
 			"Zpracováno&nbsp;(kg)",
 			"Výdej&nbsp;(kg)",
-			"Rozdíl (kg)<br>(příjem - výdej)",
-			"Křivých % ze<br> zpracovaných",
+			"Rozdíl (kg)<br>",
+			"Křivých % ze<br>zpracovaných",
 			"Křivých %<br>z výdeje",
 		)
 		positions = [html.index(heading) for heading in headings]
 		self.assertEqual(positions, sorted(positions))
-		self.assertContains(resp, 'colspan="7"')
-		self.assertContains(resp, '<col span="7" style="width: 14.2857%;">')
+		self.assertContains(resp, '<thead class="table-light small">', count=13)
+		self.assertContains(resp, 'class="table-secondary fw-semibold"', count=13)
+		year = resp.context["rok"]
+		self.assertContains(resp, 'class="card shadow-sm kamiony-year-summary" aria-labelledby="kamiony-pohyby-1"')
+		self.assertInHTML(f'<h2 id="kamiony-pohyby-2" class="h6 mb-0">01/{year}</h2>', html)
 
 	def test_processed_transition_date_selects_year_and_month(self):
 		current_year = timezone.localdate().year
@@ -2884,11 +2899,13 @@ class DashboardKamionyViewTests(ViewsTestBase):
 		self.assertAlmostEqual(float(prumery["import_kamiony"]), 2.8 / 18.0, places=3)
 		self.assertAlmostEqual(float(prumery["export_t"]), 0.18, places=2)
 		self.assertAlmostEqual(float(prumery["export_kamiony"]), 2.52 / 18.0, places=3)
+		self.assertContains(resp, "přepočtených kamionů po 18 t", count=2)
 
 	def test_htmx_partial_template(self):
 		resp = self.client.get(reverse("dashboard_kamiony"), HTTP_HX_REQUEST="true")
 		self.assertEqual(resp.status_code, 200)
 		self.assertTemplateUsed(resp, "orders/partials/dashboard_kamiony_content.html")
+		self.assertTemplateUsed(resp, "orders/partials/dashboard_kamiony_chart.html")
 
 
 class KamionVydejPdfPermissionTests(ViewsTestBase):

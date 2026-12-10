@@ -99,7 +99,9 @@ Při částečné expedici může vzniknout oddělená zakázka. Při porovnán�
 
 ## 5. Přehled kamionů: příjem, zpracování a výdej
 
-Otevřete **Přehled kamionů** (`/dashboard/kamiony/`) a vyberte rok. Měsíční tabulka uvádí hodnoty v **kg**; horní čtrnáctidenní souhrn používá **tuny**.
+Otevřete **Přehled kamionů** (`/dashboard/kamiony/`) a v záhlaví vyberte rok. Nahoře najdete karty **Příjem** a **Výdej** za posledních 14 dní. Sloupcový graf pod nimi porovnává příjem, zpracování a výdej po měsících vybraného roku v **tunách**. Vychází z řádků **CELKEM** v měsíčních tabulkách. Svislá osa začíná nulou a končí těsně nad nejvyšším sloupcem. Po najetí na sloupec uvidíte jeho hodnotu v **kg**.
+
+Pod grafem je jako první světle modře zvýrazněný **Roční souhrn**, za ním následují měsíční tabulky zákazníků. Měsíce jsou v grafu i tabulkách označené čísly **01–12**. Hmotnosti v tabulkách jsou v **kg** a řádky **CELKEM** jsou zvýrazněné. Na úzké obrazovce můžete graf a tabulky posouvat vodorovně v jejich kartách.
 
 | Ukazatel | Zdroj a výpočet |
 | --- | --- |
@@ -126,7 +128,7 @@ Příjem a Výdej se při novém načtení odvozují ze současných vazeb a hmo
 
 Období končí **včera**, zahrnuje 14 kalendářních dní a nezávisí na vybraném roku měsíční tabulky. Průměr / den = součet tun za celé období / 14, včetně víkendů a dní bez příjmu či výdeje.
 
-**Počet kamionů** v tomto souhrnu je přepočet celkové hmotnosti za 14 dní na náklady po **18 tunách**. Není to počet záznamů Kamion ani denní průměr kamionů. Například 36 tun za období znamená 2 přepočtené kamiony bez ohledu na skutečný počet jízd.
+**Přepočtené kamiony** v kartách jsou celková hmotnost za 14 dní přepočtená na náklady po **18 tunách**. Například 36 tun za období znamená 2 přepočtené kamiony bez ohledu na skutečný počet jízd.
 
 ## 6. Přehled výroby: vsázky, směny a denní produkce
 

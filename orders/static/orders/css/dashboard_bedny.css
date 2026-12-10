@@ -1,4 +1,4 @@
-.bedny-dashboard {
+:is(.bedny-dashboard, .kamiony-dashboard) {
   --dashboard-blue: #214290;
   --dashboard-ink: #172b4d;
   --dashboard-muted: #617086;
@@ -38,7 +38,7 @@
   margin-bottom: .35rem;
 }
 
-.bedny-dashboard h1 {
+.dashboard-heading h1 {
   font-size: clamp(1.65rem, 3vw, 2.2rem);
   font-weight: 700;
   margin: 0 0 .4rem;
@@ -73,7 +73,7 @@
   margin-right: .25rem;
 }
 
-.bedny-dashboard .dashboard-back {
+:is(.bedny-dashboard, .kamiony-dashboard) .dashboard-back {
   background: #fff;
   border: 1px solid var(--dashboard-border);
   color: var(--dashboard-blue);
@@ -82,9 +82,18 @@
   padding: .5rem .8rem;
 }
 
-.bedny-dashboard .dashboard-back:hover {
+:is(.bedny-dashboard, .kamiony-dashboard) .dashboard-back:hover {
   background: #e8eef9;
   border-color: var(--dashboard-blue);
+}
+
+.kamiony-dashboard .kamiony-year-summary {
+  border-color: #94abd7;
+}
+
+.kamiony-year-summary .card-header {
+  background: #eaf0fc;
+  color: var(--dashboard-blue);
 }
 
 .dashboard-metrics {
@@ -378,7 +387,7 @@
 }
 
 @media (max-width: 480px) {
-  .bedny-dashboard { padding: .85rem; }
+  :is(.bedny-dashboard, .kamiony-dashboard) { padding: .85rem; }
   .dashboard-metrics { gap: .65rem; }
   .dashboard-metric { padding: .85rem; }
   .dashboard-section-heading { flex-direction: column; gap: .65rem; }
@@ -388,7 +397,7 @@
 }
 
 @media print {
-  .bedny-dashboard { background: #fff; padding: 0; }
+  :is(.bedny-dashboard, .kamiony-dashboard) { background: #fff; padding: 0; }
   .dashboard-heading-actions { display: none; }
   .dashboard-details-toggle { display: none; }
   .dashboard-metric, .dashboard-customer-card { break-inside: avoid; }

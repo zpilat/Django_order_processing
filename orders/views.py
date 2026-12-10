@@ -29,6 +29,7 @@ from django.conf import settings
 from django.utils.text import slugify
 from django.utils.http import url_has_allowed_host_and_scheme
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from math import ceil
 
 from .utils import (
     get_verbose_name_for_column,
@@ -2523,6 +2524,12 @@ def _vyroba_prostoj_kroky(start_day, end_day, device_codes):
             predchozi_krok = prvni_krok
 
 
+def _chart_tick_step(value_range, *, intervals=4):
+    target_step = max(1, (value_range + intervals - 1) // intervals)
+    magnitude = 10 ** (len(str(target_step)) - 1)
+    return next(factor * magnitude for factor in (1, 2, 5, 10) if factor * magnitude >= target_step)
+
+
 def _build_vyroba_line_chart(labels, series, *, show_all_labels=False, fit_y_axis=False):
     """Rozloží řady na společných osách a spojí dostupné body."""
     values = [value for _, _, samples in series for value, _ in samples if value is not None]
@@ -2535,9 +2542,7 @@ def _build_vyroba_line_chart(labels, series, *, show_all_labels=False, fit_y_axi
         axis_minimum = minimum - padding
         axis_maximum += padding
 
-    target_step = max(1, (axis_maximum - axis_minimum + 3) // 4)
-    magnitude = 10 ** (len(str(target_step)) - 1)
-    tick_step = next(factor * magnitude for factor in (1, 2, 5, 10) if factor * magnitude >= target_step)
+    tick_step = _chart_tick_step(axis_maximum - axis_minimum)
     if not fit_y_axis:
         axis_maximum = 4 * tick_step
     first_tick = (axis_minimum + tick_step - 1) // tick_step * tick_step
@@ -3906,6 +3911,50 @@ def dashboard_bedny_view(request):
         return render(request, "orders/partials/dashboard_bedny_content.html", context)
     return render(request, 'orders/dashboard_bedny.html', context)
 
+def _build_kamiony_monthly_chart(mesicni_karty):
+    series = (
+        ('prijem', 'Příjem', '#214290'),
+        ('zpracovano', 'Zpracováno', '#0f766e'),
+        ('vydej', 'Výdej', '#a65319'),
+    )
+    maximum = max(
+        karta['rows']['CELKEM'][key] for karta in mesicni_karty for key, _, _ in series
+    )
+    axis_maximum = Decimal(maximum) * Decimal('1.04') if maximum else Decimal('1')
+    # Hmotnosti jsou evidovány s přesností na desetiny kilogramu.
+    tick_step = _chart_tick_step(ceil(axis_maximum * 10), intervals=5)
+    tick_weights = (Decimal(tick) / 10 for tick in range(0, int(axis_maximum * 10) + 1, tick_step))
+    baseline_y, plot_height = 222, 192
+    scale = plot_height / axis_maximum
+    chart_months = []
+    for index, karta in enumerate(mesicni_karty):
+        center = 98 + index * 68
+        bars = []
+        for series_index, (key, label, color) in enumerate(series):
+            weight = karta['rows']['CELKEM'][key]
+            if weight > 0:
+                height = Decimal(weight) * scale
+                bars.append({
+                    'x': center - 23 + series_index * 16,
+                    'y': f'{baseline_y - height:.3f}',
+                    'height': f'{height:.3f}',
+                    'weight': weight,
+                    'label': label,
+                    'color': color,
+                })
+        chart_months.append({'date': karta['date'], 'x': center, 'bars': bars})
+
+    return {
+        'months': chart_months,
+        'has_data': maximum > 0,
+        'series': series,
+        'ticks': [
+            {'y': f'{baseline_y - weight * scale:.3f}', 'tonnes': weight / 1000}
+            for weight in tick_weights
+        ],
+    }
+
+
 @login_required
 def dashboard_kamiony_view(request):
     """
@@ -4136,8 +4185,14 @@ def dashboard_kamiony_view(request):
     import_truck_count = (Decimal(total_import_kg) / Decimal(1000)) / Decimal('18')
     export_truck_count = (Decimal(total_export_kg) / Decimal(1000)) / Decimal('18')
 
+    mesicni_karty = [
+        {'date': date(rok, mesic, 1), 'rows': mesicni_pohyby[mesic]}
+        for mesic in range(1, 13)
+    ]
     context = {
         'mesicni_pohyby': mesicni_pohyby,
+        'karty_pohybu': [{'date': None, 'rows': rocni_pohyby}, *mesicni_karty],
+        'mesicni_graf': _build_kamiony_monthly_chart(mesicni_karty),
         'rok': rok,
         'dostupne_roky': dostupne_roky,
         'prumery_14_dni': {

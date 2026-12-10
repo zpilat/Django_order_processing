@@ -1,12 +1,19 @@
 {% extends "orders/base.html" %}
+{% load static %}
+
+{% block title %}Přehled kamionů | HPM{% endblock %}
+
+{% block extra_head %}{{ block.super }}
+  <link rel="stylesheet" href="{% static 'orders/css/dashboard_bedny.css' %}">
+{% endblock %}
 
 {% block content %}
-  <div id="dashboard-content"
-       hx-get="{% url 'dashboard_kamiony' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}"
-       hx-trigger="every 60m"
-       hx-swap="innerHTML">
+  <section id="dashboard-content" class="kamiony-dashboard" aria-labelledby="kamiony-dashboard-title"
+           hx-get="{% url 'dashboard_kamiony' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}"
+           hx-trigger="every 60m"
+           hx-swap="innerHTML">
     {% include "orders/partials/dashboard_kamiony_content.html" %}
-  </div>
+  </section>
 {% endblock %}
 
 
