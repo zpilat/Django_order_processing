@@ -159,13 +159,22 @@
       {% if perms.orders.view_kamion %}
         <tr class="model-dashboard">
           <th scope="row">
-            <a href="{% url 'dashboard_kamiony' %}" target='blank'>
+            <a href="{% url 'dashboard_kamiony' %}" target="_blank" rel="noopener">
+              Tok zboží
+            </a>
+          </th>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr class="model-dashboard">
+          <th scope="row">
+            <a href="{% url 'dashboard_kamiony_seznam' %}" target="_blank" rel="noopener">
               Přehled kamionů
             </a>
           </th>
           <td></td>
           <td></td>
-        </tr>        
+        </tr>
       {% endif %}     
     </tbody>
   </table>
