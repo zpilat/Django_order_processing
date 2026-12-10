@@ -262,7 +262,7 @@ Při chybějícím předchozím konci nebo nevyhodnotitelné prodlevě se prosto
 
 **Využití roštů dle zákazníků** (`/dashboard/vyroba/zakaznici-vyuziti/`) uvádí **kg/rošt**, nikoli procento fyzické kapacity pece. Zahrnuje XL1 a XL2, po týdnech a za zvolený rok.
 
-Spojnicový graf ve stejné kartě nad tabulkou zobrazuje týdenní hodnoty z řádku **CELKEM**. Hodnoty jednotlivých zákazníků najdete v tabulce. Graf zahrnuje týdny, které už začaly. Týdny s pomlčkou v řádku **CELKEM** zůstanou bez bodu a čára přes ně spojí nejbližší dostupné hodnoty. Svislá osa se přizpůsobí nejnižší a nejvyšší zobrazené hodnotě vybraného roku a nechá kolem bodů malou rezervu. Po najetí na bod uvidíte přesnou hodnotu a rozsah týdne.
+Spojnicový graf ve stejné kartě nad tabulkou zobrazuje týdenní hodnoty z řádku **CELKEM**. Na širších obrazovkách má graf omezenou šířku a je vycentrovaný nad tabulkou. Hodnoty jednotlivých zákazníků najdete v tabulce. Graf zahrnuje týdny, které už začaly. Týdny s pomlčkou v řádku **CELKEM** zůstanou bez bodu a čára přes ně spojí nejbližší dostupné hodnoty. Svislá osa se přizpůsobí nejnižší a nejvyšší zobrazené hodnotě vybraného roku a nechá kolem bodů malou rezervu. Po najetí na bod uvidíte přesnou hodnotu a rozsah týdne.
 
 1. Hmotnost zákazníka pochází z prvních použití jeho beden na zařízení, stejně jako ve výrobní historii.
 2. V každém kroku se sečtou zadaná procenta všech řádků beden z DB. Zákazník dostane podíl kroku podle svých procent / celkových procent těchto řádků.
