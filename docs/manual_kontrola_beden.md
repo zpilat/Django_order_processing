@@ -274,6 +274,8 @@ Pokud jiný uživatel mezitím změnil kontrolu nebo měření, systém odmítne
 
 ## Denní počty za kontrolory
 
+Při běžné kontrole s neshodou Křivost se první zápis hodnoty **Počet křivých 2. měření** počítá v Přehledu kontrolorů jako jedna zákaznická doba prohybu navíc. Započítá se i nula. Doba patří autorovi a ke dni uložení druhého počtu, jednou za cyklus.
+
 Přehled zobrazuje pouze pracovníky s alespoň jednou započítanou dokončenou kontrolou bedny za posledních 30 dní. Samotné vyřešení neshody nebo zápis měření k zařazení nestačí. Všechny součty zahrnují pouze zobrazené pracovníky.
 
 V nabídce **PŘEHLEDY → Přehled kontrolorů** najdete souhrn a denní počty za posledních **30 kalendářních dní včetně dneška**. Dokončená kontrola připadne uživateli, který úspěšně stiskne **Dokončit kontrolu bedny** a převede bednu ze Zakaleno na Zkontrolováno, i při výsledku Neshoda. Po návratu do výroby a novém dokončení se stejná bedna započítá znovu, i ve stejný den. Založení kontroly, samotné uložení měření a uvolnění, oprava výsledků ani návrat K expedici → Zkontrolováno tento počet nezvyšují. Vyřešené neshody se počítají podle autora a dne uvolnění. U atypické bedny se uvolnění započítá, pokud měla v tu chvíli uložené měření nebo byl u dané neshody zaznamenán důvod. Podrobná pravidla a omezení starší historie popisuje [Přehled kontrolorů](manual_prehledy_a_ukazatele.md#14-přehled-kontrolorů).

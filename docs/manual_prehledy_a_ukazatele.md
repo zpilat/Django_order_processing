@@ -452,6 +452,7 @@ Výpočet používá aktuální [doby zkoušek zákazníka](manual_ciselniky.md#
 | Zkouška | Započtení orientační doby |
 | --- | --- |
 | Ohyb, krut a prohyb po TZ | Jedna zákaznická doba za celý vzorek každé zkoušky v dokončeném cyklu kontroly. |
+| Druhé měření při neshodě Křivost | Jedna zákaznická doba prohybu navíc za první zápis hodnoty **Počet křivých 2. měření** v daném cyklu běžné bedny s rozhodnutím **Neshoda** a důvodem **Křivost**. Počítá se i nula. |
 | Tvrdost jádra, tvrdost povrchu a vrstva | Zákaznická doba krát počet uložených hodnot dané zkoušky při dokončení cyklu. |
 | Prohyb po koulení a po rovnání | Každá fáze samostatně používá jednu dobu prohybu za celý vzorek. První zápis fáze se započítá přímo, bez čekání na dokončení kontroly nebo vyřešení Neshody. |
 
@@ -462,6 +463,8 @@ Běžné zkoušky se započítají až při dokončení uznaném stejnými pravi
 **Opakování:** další započtení stejné zkoušky se odvozuje od dalšího uznaného dokončení Zakaleno → Zkontrolováno. Nový cyklus začíná návratem do Zakaleno po předchozím dokončení; opakované uložení stejného stavu začátek neposouvá. Počítají se jen hodnoty nově přidané nebo skutečně přepsané v tomto cyklu. Staré nezměněné hodnoty se nepoužijí znovu. U přepsané hodnoty se použije autor a datum prvního přepsání v novém cyklu z historie, protože původní měřič a datum samotného záznamu se při opravách nemění. Další opravy v témže cyklu už čas nepřidávají. Totéž rozlišení cyklů platí pro další provedení prohybu po koulení a po rovnání; jeho první provedení v daném cyklu může ležet až po dokončení kontroly.
 
 Samotné vyřešení neshody žádný další čas nepřičítá; měření navazujících prohybů se již počítá samostatně. Čistota, uložení, administrativa, čekání a jiné činnosti nemají časovou sazbu. Přeměření se stejnými hodnotami, uložené bez změny zápisu, nelze z historie rozpoznat a nezapočítává se navíc. Samostatná volba pro nové měření zatím není zavedena. Přehled žádná data ani historii nepřepisuje a nevyžaduje migraci.
+
+Doba druhého měření se připisuje autorovi a ke dni uložení druhého počtu podle historie výstupní kontroly. Zobrazí se už po zápisu, jakmile autor splňuje podmínku pro zařazení do přehledu. Další uložení, oprava nebo smazání a opětovné zadání ve stejném cyklu nepřidá další dobu. Po uznaném dokončení a návratu bedny na Zakaleno se v novém cyklu může započítat nový nebo přepsaný druhý počet. Beze změny uložené hodnoty nelze druhé měření v novém cyklu z historie doložit.
 
 ### Rozsah starší historie
 

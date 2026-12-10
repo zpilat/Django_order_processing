@@ -353,6 +353,73 @@ class KontroloriPrehledTests(KontrolaBednyTestBase):
         return self.event(Bedna, timestamp, State.ZKONTROLOVANO, user=self.finisher.pk,
                           history_change_reason=DOKONCENI_KONTROLY_REASON)
 
+    def test_second_curvature_count_adds_one_duration_to_its_author_on_save(self):
+        self.rates(doba_prohyb=240)
+        self.qualify(self.user)
+        self.event(Bedna, '2026-11-01T08:00', State.ZAKALENO, kind='+')
+        self.measurement(Test.PROHYB_PO_TZ, '2026-11-01T09:00', user=self.finisher)
+        self.event(KontrolaBedny, '2026-11-01T10:00', Release.NESHODA, kind='+',
+                   neshoda_krivost=True, pocet_krivych_vrutu_prvni_mereni=4)
+        self.assertEqual(self.report()['estimated_seconds'], 0)
+
+        # Půlnoc v Praze, ještě před dokončením této kontroly jiným uživatelem.
+        self.event(KontrolaBedny, '2026-11-01T23:15+00:00', Release.NESHODA,
+                   neshoda_krivost=True, pocet_krivych_vrutu_druhe_mereni=0)
+        self.assertEqual(self.report()['estimated_seconds'], 240)
+        self.complete()
+        for timestamp, count in (('2026-11-03T09:00', 0), ('2026-11-03T10:00', 2),
+                                 ('2026-11-03T11:00', None), ('2026-11-03T12:00', 2)):
+            self.event(KontrolaBedny, timestamp, Release.NESHODA, user=self.finisher.pk,
+                       neshoda_krivost=True, pocet_krivych_vrutu_druhe_mereni=count)
+
+        report = self.report()
+        self.assertEqual(report['estimated_seconds'], 480)
+        durations = {
+            day['date']: {row['user_id']: row['estimated_seconds'] for row in day['rows']}
+            for day in report['days'] if day['estimated_seconds']
+        }
+        self.assertEqual(durations, {
+            date(2026, 11, 1): {self.finisher.pk: 240, self.user.pk: 0},
+            date(2026, 11, 2): {self.finisher.pk: 0, self.user.pk: 240},
+        })
+
+    def test_second_curvature_count_repeats_only_after_new_cycle_and_new_write(self):
+        self.rates(doba_prohyb=240)
+        self.qualify(self.user)
+        self.event(Bedna, '2026-10-18T08:00', State.ZAKALENO, kind='+')
+        self.event(KontrolaBedny, '2026-10-18T10:00', Release.NESHODA, kind='+',
+                   neshoda_krivost=True, pocet_krivych_vrutu_druhe_mereni=2)
+        self.complete('2026-10-19T12:00')
+        self.event(KontrolaBedny, '2026-10-20T10:00', Release.NESHODA,
+                   neshoda_krivost=True, pocet_krivych_vrutu_druhe_mereni=3)
+        self.event(Bedna, '2026-11-01T08:00', State.ZAKALENO)
+        self.event(KontrolaBedny, '2026-11-01T10:00', Release.NESHODA,
+                   neshoda_krivost=True, pocet_krivych_vrutu_druhe_mereni=3)
+        self.assertEqual(self.report()['estimated_seconds'], 0)
+        self.event(KontrolaBedny, '2026-11-02T10:00', Release.NESHODA,
+                   neshoda_krivost=True, pocet_krivych_vrutu_druhe_mereni=4)
+        self.assertEqual(self.report()['estimated_seconds'], 240)
+        self.complete('2026-11-03T12:00')
+        self.assertEqual(self.report()['estimated_seconds'], 240)
+
+    def test_second_curvature_count_uses_normal_curvature_nonconformity_at_save(self):
+        self.rates(doba_prohyb=240)
+        self.qualify(self.user)
+        self.event(Bedna, '2026-11-01T08:00', State.ZAKALENO, kind='+', atypicky_prubeh=True)
+        self.event(KontrolaBedny, '2026-11-01T10:00', Release.NESHODA, kind='+',
+                   neshoda_krivost=True, pocet_krivych_vrutu_druhe_mereni=1)
+        self.event(Bedna, '2026-11-02T08:00', State.ZAKALENO, atypicky_prubeh=False)
+        self.event(KontrolaBedny, '2026-11-02T09:00', Release.UVOLNENO_S_ODCHYLKOU,
+                   neshoda_krivost=True, pocet_krivych_vrutu_druhe_mereni=2)
+        self.event(KontrolaBedny, '2026-11-02T10:00', Release.NESHODA,
+                   neshoda_krivost=False, pocet_krivych_vrutu_druhe_mereni=3)
+        self.event(KontrolaBedny, '2026-11-02T11:00', Release.NESHODA,
+                   neshoda_krivost=True, pocet_krivych_vrutu_druhe_mereni=3)
+        self.assertEqual(self.report()['estimated_seconds'], 0)
+        self.event(KontrolaBedny, '2026-11-02T12:00', Release.NESHODA,
+                   neshoda_krivost=True, pocet_krivych_vrutu_druhe_mereni=4)
+        self.assertEqual(self.report()['estimated_seconds'], 240)
+
     def test_durations_use_whole_sample_for_mechanical_tests_and_each_hardness_or_layer_value(self):
         self.qualify(self.user)
         self.rates(doba_ohyb=120, doba_krut=180, doba_prohyb=240,

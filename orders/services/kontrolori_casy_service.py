@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 
 from django.utils import timezone
 
-from orders.choices import StavBednyChoice, TypZkouskyChoice as Test
+from orders.choices import StavBednyChoice, TypZkouskyChoice as Test, UvolneniKontrolyChoice
 from orders.models import Bedna, KontrolaBedny, MereniBedny
 
 
@@ -21,6 +21,7 @@ TEST_DURATION_FIELDS = {
 }
 PER_VALUE_TESTS = {Test.TVRDOST_JADRA, Test.TVRDOST_POVRCHU, Test.VRSTVA}
 FOLLOWUP_TESTS = {Test.PROHYB_PO_KOULENI, Test.PROHYB_PO_ROVNANI}
+SECOND_CURVATURE_COUNT = 'pocet_krivych_vrutu_druhe_mereni'
 
 
 def _completion_cycles(states, completion_ids):
@@ -104,6 +105,42 @@ def _followup_measurements(records, cycles):
         yield kind, authors
 
 
+def _second_curvature_measurements(records, states, completion_ids):
+    """Jedna zákaznická doba za zápis výsledku druhého měření v daném cyklu."""
+    state_iter = iter(states)
+    next_state = next(state_iter, None)
+    state = None
+    completed = counted = False
+    previous_counts = {}
+    for row in records:
+        instant = row['history_date']
+        while next_state is not None and next_state['history_date'] <= instant:
+            if next_state['history_type'] != '-':
+                if (
+                    completed and next_state['stav_bedny'] == StavBednyChoice.ZAKALENO
+                    and state['stav_bedny'] != StavBednyChoice.ZAKALENO
+                ):
+                    completed = counted = False
+                completed |= next_state['history_id'] in completion_ids
+                state = next_state
+            next_state = next(state_iter, None)
+
+        control_id = row['id']
+        previous_count = previous_counts.get(control_id)
+        if row['history_type'] == '-':
+            previous_counts.pop(control_id, None)
+            continue
+        count = row[SECOND_CURVATURE_COUNT]
+        previous_counts[control_id] = count
+        if (
+            not counted and count is not None and count != previous_count
+            and state is not None and not state['atypicky_prubeh']
+            and row['uvolneni'] == UvolneniKontrolyChoice.NESHODA and row['neshoda_krivost']
+        ):
+            counted = True
+            yield instant, row['history_user_id']
+
+
 def _add_duration(totals, kind, authors, customer, start_dt, end_dt, report_timezone):
     field = TEST_DURATION_FIELDS.get(kind)
     duration = getattr(customer, field, None) if field else None
@@ -139,6 +176,12 @@ def build_kontrolori_casy(*, completions, start_dt, end_dt, report_timezone):
     crate_ids.update(KontrolaBedny.objects.filter(
         pk__in=followup_controls,
     ).values_list('bedna_id', flat=True))
+    second_measurement_crates = set(KontrolaBedny.history.filter(
+        history_date__gte=start_dt, history_date__lt=end_dt,
+        uvolneni=UvolneniKontrolyChoice.NESHODA, neshoda_krivost=True,
+        **{f'{SECOND_CURVATURE_COUNT}__isnull': False},
+    ).exclude(history_type='-').values_list('bedna_id', flat=True))
+    crate_ids.update(second_measurement_crates)
     if not crate_ids:
         return {}
 
@@ -153,7 +196,7 @@ def build_kontrolori_casy(*, completions, start_dt, end_dt, report_timezone):
     states = defaultdict(list)
     for row in Bedna.history.filter(id__in=crate_ids, history_date__lt=end_dt).order_by(
         'history_date', 'history_id',
-    ).values('id', 'history_id', 'history_date', 'history_type', 'stav_bedny'):
+    ).values('id', 'history_id', 'history_date', 'history_type', 'stav_bedny', 'atypicky_prubeh'):
         states[row['id']].append(row)
     measurements = defaultdict(list)
     for row in MereniBedny.history.filter(kontrola_id__in=controls, history_date__lt=end_dt).order_by(
@@ -161,6 +204,15 @@ def build_kontrolori_casy(*, completions, start_dt, end_dt, report_timezone):
     ).values('id', 'kontrola_id', 'typ_zkousky', 'hodnota', 'zmeril_id', 'zmereno_at',
              'history_date', 'history_type', 'history_user_id'):
         measurements[controls[row['kontrola_id']]].append(row)
+
+    second_measurements = defaultdict(list)
+    for row in KontrolaBedny.history.filter(
+        bedna_id__in=second_measurement_crates, history_date__lt=end_dt,
+    ).order_by('history_date', 'history_id').values(
+        'bedna_id', 'id', 'history_date', 'history_user_id', 'history_type',
+        'uvolneni', 'neshoda_krivost', SECOND_CURVATURE_COUNT,
+    ):
+        second_measurements[row['bedna_id']].append(row)
 
     totals = defaultdict(int)
     for crate_id, crate in crates.items():
@@ -171,4 +223,6 @@ def build_kontrolori_casy(*, completions, start_dt, end_dt, report_timezone):
             _add_duration(totals, kind, authors, customer, start_dt, end_dt, report_timezone)
         for kind, authors in _followup_measurements(records, cycles):
             _add_duration(totals, kind, authors, customer, start_dt, end_dt, report_timezone)
+        for author in _second_curvature_measurements(second_measurements[crate_id], states[crate_id], completion_ids):
+            _add_duration(totals, Test.PROHYB_PO_TZ, [author], customer, start_dt, end_dt, report_timezone)
     return dict(totals)
