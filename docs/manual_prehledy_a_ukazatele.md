@@ -164,7 +164,7 @@ Používá se celá současná kladná netto hmotnost bedny, bez násobení proc
 
 ### Přehled časů nakládání a vykládání
 
-Otevřete v administraci **Přehledy výroby → Přehled časů nakládání a vykládání**, případně stejnou položku v menu **PŘEHLEDY** (`/dashboard/casy-nakladani/`). Přehled má společný výběr dne a nahoře pod sebou směnové souhrny **Nakládání** a **Vykládání**. V každém souhrnu jsou 12hodinové a 8hodinové směny na široké obrazovce vedle sebe, na menší pod sebou. Teprve pod oběma souhrny následují **Podrobnosti nakládání** a **Podrobnosti vykládání**: upozornění k evidenci, rozpisy všech příslušných šarží a pater a vysvětlení výpočtů. Přístup vyžaduje přihlášení, stejně jako ostatní souhrnné dashboardy; vstup do administrace navíc vyžaduje staff. Přehled je pouze ke čtení a nemění oprávnění k výrobní evidenci. Nevytváří novou tabulku ani rozhraní pro opravy časů.
+Otevřete v administraci **Přehledy výroby → Přehled nakládání a vykládání**, případně stejnou položku v menu **PŘEHLEDY** (`/dashboard/casy-nakladani/`). Přehled má společný výběr dne a nahoře pod sebou směnové souhrny **Nakládání** a **Vykládání**. V každém souhrnu jsou 12hodinové a 8hodinové směny na široké obrazovce vedle sebe, na menší pod sebou. Teprve pod oběma souhrny následují **Podrobnosti nakládání** a **Podrobnosti vykládání**: upozornění k evidenci, rozpisy všech příslušných šarží a pater a vysvětlení výpočtů. Přístup vyžaduje přihlášení, stejně jako ostatní souhrnné dashboardy; vstup do administrace navíc vyžaduje staff. Přehled je pouze ke čtení a nemění oprávnění k výrobní evidenci. Nevytváří novou tabulku ani rozhraní pro opravy časů.
 
 Výchozím dnem je včerejšek. Pole **Den začátku směn** umožní vybrat jiný den nejpozději dnešní. Obě tabulky pokrývají stejný interval **od 06:00 vybraného dne do 06:00 následujícího dne**:
 
@@ -406,7 +406,7 @@ Opětovně vytištěné PDF stejného záznamu se proto může lišit od dříve
 | Mapa výroby | Automaticky přibližně každých 60 sekund. |
 | Přehled beden k navezení | Automaticky přibližně každých 60 sekund; po přesunu šipkou se ihned obnoví tabulka i obsazenost pozic přes HTMX. |
 | Přehled kontrolorů | Automaticky přibližně každých 60 sekund; při obnovení se znovu určí posledních 30 dní. |
-| Tok zboží, Přehled kamionů, přehled výroby, přehled časů nakládání a vykládání, Historie výroby, Využití roštů dle zákazníků, Historie rovnání a jejich uvedené měsíční detaily | Automaticky přibližně každých 60 minut. |
+| Tok zboží, Přehled kamionů, Přehled výroby, Přehled nakládání a vykládání, Historie výroby, Využití roštů dle zákazníků, Historie rovnání a jejich uvedené měsíční detaily | Automaticky přibližně každých 60 minut. |
 | Seznam beden | Kontrola změn beden přibližně každých 30 sekund; nejde o stejný časovač jako v souhrnných dashboardech. |
 
 Interval není zárukou okamžitého načtení: ověřte spojení, otevřenou stránku a zobrazené **Naposledy aktualizováno**. Tento čas je čas sestavení přehledu, nikoli poslední výrobní událost nebo datum zvoleného období. Před porovnáním dvou obrazovek je znovu načtěte a zkontrolujte jejich filtry a jednotky.
@@ -435,7 +435,7 @@ Při ověřování si poznamenejte název přehledu, rok/měsíc nebo rozsah dn�
 
 Položka **Přehled kontrolorů** je poslední v menu **PŘEHLEDY**. Nahoře je karta **Celkem** a jedna karta pro každého zobrazeného kontrolora. Uvádějí dokončené kontroly, vyřešené neshody a orientační dobu měření (**h:mm:ss**) za posledních 30 dní.
 
-Vodorovný graf pod kartami řadí kontrolory od nejvyšší hodnoty vybraného ukazatele. Výchozí volbou jsou **Kontroly**. Přepnout můžete na **Neshody** nebo **Dobu měření**. Každý ukazatel má vlastní měřítko od nuly a přesná hodnota je vypsaná u sloupce. Automatická obnova zachovává vybraný ukazatel.
+Vodorovný graf pod kartami řadí kontrolory od nejvyšší hodnoty vybraného ukazatele. Výchozí volbou jsou **Kontroly**. Na **Neshody** nebo **Dobu měření** přepnete přímo v prohlížeči z už načtených součtů. Každý ukazatel má vlastní měřítko od nuly a přesná hodnota je vypsaná u sloupce. Automatická i ruční obnova aktualizují všechny tři ukazatele a zachovávají výběr.
 
 Pod grafem je karta **Denní přehled podle kontrolorů**. Každý den tvoří jeden řádek, vlevo je datum a vedle sebe jsou skupiny **Dokončené kontroly beden**, **Vyřešené neshody** a **Orientační doba měření (h:mm:ss)**. Pod každou skupinou jsou sloupce jednotlivých kontrolorů ve stejném pořadí a sloupec **Celkem** za daný den a typ údaje. Vysvětlení pravidel a omezení starší historie je pod tabulkou.
 

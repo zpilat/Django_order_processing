@@ -11,8 +11,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_http_methods
 from django.views.decorators.vary import vary_on_headers
 from django.urls import reverse, reverse_lazy
-from django.db.models import Q, Max, Sum, Count, F, Exists, OuterRef, Subquery, DecimalField, ExpressionWrapper, Value, Prefetch, Case, When, DateTimeField
-from django.db.models.functions import Coalesce, ExtractMonth
+from django.db.models import Q, Max, Sum, Count, F, Exists, OuterRef, Subquery, DecimalField, ExpressionWrapper, Value, Prefetch, Case, When, DateTimeField, Window
+from django.db.models.functions import Coalesce, ExtractMonth, Lag
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils.translation import gettext_lazy as _
 import django.utils.timezone as timezone
@@ -21,7 +21,7 @@ from itertools import chain, groupby
 import calendar
 import uuid
 from urllib.parse import urlencode
-from django.db import transaction
+from django.db import connection, transaction
 from django.contrib import admin, messages
 from django.contrib.staticfiles import finders
 from django.http import Http404, HttpResponseBadRequest, HttpResponse, JsonResponse
@@ -525,20 +525,26 @@ def _build_kontrolori_comparison(summary, selected):
     }
     if selected not in indicators:
         selected = 'kontroly'
-    field, _ = indicators[selected]
-    ranked = sorted(summary, key=lambda row: row[field], reverse=True)
-    maximum = ranked[0][field] if ranked else 0
+    charts = []
+    for key, (field, label) in indicators.items():
+        ranked = sorted(summary, key=lambda row: row[field], reverse=True)
+        maximum = ranked[0][field] if ranked else 0
+        charts.append({
+            'key': key,
+            'label': label,
+            'rows': [
+                {
+                    'name': row['name'],
+                    'value': row[field],
+                    'width': f'{row[field] / maximum:.2%}' if maximum else '0%',
+                }
+                for row in ranked
+            ],
+        })
     return {
         'selected': selected,
-        'options': [(value, label) for value, (_, label) in indicators.items()],
-        'rows': [
-            {
-                'name': row['name'],
-                'value': row[field],
-                'width': f'{row[field] / maximum:.2%}' if maximum else '0%',
-            }
-            for row in ranked
-        ],
+        'charts': charts,
+        'has_data': bool(summary),
     }
 
 
@@ -4078,6 +4084,38 @@ def dashboard_kamiony_seznam_view(request):
     return render(request, 'orders/dashboard_kamiony_seznam.html', context)
 
 
+def _kamiony_processed_rows(year, target_states, candidate):
+    relevant = candidate & Q(history_date__year=year, hmotnost__isnull=False)
+    candidate_ids = Bedna.history.filter(relevant).order_by().values('id')
+    _, year_end = connection.ops.year_lookup_bounds_for_datetime_field(year)
+    # Stav před změnou může pocházet i z jiného roku. Podmínky pro cílový
+    # záznam patří do filtru nad výsledkem okna, aby nevyřadily jeho předchůdce.
+    return (
+        Bedna.history.filter(id__in=candidate_ids, history_date__lte=year_end)
+        .annotate(
+            previous_state=Window(
+                expression=Lag('stav_bedny'),
+                partition_by=F('id'),
+                order_by=(F('history_date').asc(), F('history_id').asc()),
+            ),
+            mesic=ExtractMonth('history_date', tzinfo=timezone.get_current_timezone()),
+        )
+        .alias(
+            processed=Case(
+                When(
+                    relevant & Q(previous_state__isnull=False) & ~Q(previous_state__in=target_states),
+                    then=Value(True),
+                ),
+                default=Value(False),
+            ),
+        )
+        .filter(processed=True)
+        .order_by()
+        .values_list('mesic', 'zakazka__kamion_prijem__zakaznik__zkratka', 'hmotnost', 'rovnat')
+        .iterator()
+    )
+
+
 @login_required
 def dashboard_kamiony_view(request):
     """
@@ -4088,20 +4126,20 @@ def dashboard_kamiony_view(request):
     zakaznici = Zakaznik.objects.all().order_by('zkratka')
     aktualni_rok = timezone.localdate().year
     # Rozhoduje příznak při přechodu; dnešní změna bedny nemění původní výkon.
+    target_states = (StavBednyChoice.ZKONTROLOVANO, StavBednyChoice.K_EXPEDICI)
+    candidate = Q(history_type='~', atypicky_prubeh=False, stav_bedny__in=target_states)
+    roky_kamionu = {aktualni_rok} | {datum.year for datum in Kamion.objects.dates('datum', 'year')}
+    # Skutečný přechod ověřujeme jen v letech, která už nepokrývají kamiony.
+    mozne_roky_historie = {
+        datum.year for datum in Bedna.history.filter(candidate).datetimes('history_date', 'year')
+    } - roky_kamionu
     zpracovano_transitions = history_transitions_to_qs(
-        model=Bedna,
-        field_name='stav_bedny',
-        target_value=(
-            StavBednyChoice.ZKONTROLOVANO,
-            StavBednyChoice.K_EXPEDICI,
-        ),
+        model=Bedna, field_name='stav_bedny', target_value=target_states,
     ).filter(atypicky_prubeh=False)
     dostupne_roky = sorted(
-        {aktualni_rok}
-        | {datum.year for datum in Kamion.objects.dates('datum', 'year')}
-        | {
-            datum.year
-            for datum in zpracovano_transitions.datetimes('history_date', 'year')
+        roky_kamionu | {
+            year for year in mozne_roky_historie
+            if zpracovano_transitions.filter(history_date__year=year).exists()
         },
         reverse=True,
     )
@@ -4136,33 +4174,6 @@ def dashboard_kamiony_view(request):
         RovnaniChoice.VYROVNANA,
     )
 
-    zpracovano_za_mesic = (
-        zpracovano_transitions
-        .filter(
-            history_date__year=rok,
-            hmotnost__isnull=False,
-            zakazka__kamion_prijem__zakaznik__isnull=False,
-        )
-        .annotate(
-            mesic=ExtractMonth(
-                'history_date',
-                tzinfo=timezone.get_current_timezone(),
-            ),
-            zakaznik_zkratka=F(
-                'zakazka__kamion_prijem__zakaznik__zkratka'
-            ),
-        )
-        .order_by()
-        .values('mesic', 'zakaznik_zkratka')
-        .annotate(
-            zpracovano=Sum('hmotnost'),
-            hmotnost_krivych_zpracovanych=Sum(
-                'hmotnost',
-                filter=Q(rovnat__in=krive_stavy),
-            ),
-        )
-    )
-
     # Inicializace slovníku pro měsíční pohyby
     mesicni_pohyby = {}
     for mesic in range(1, 13):
@@ -4191,14 +4202,13 @@ def dashboard_kamiony_view(request):
         pohyby['vydej'] += kamion_vydej['celkova_hmotnost'] or 0
         pohyby['hmotnost_krivych'] += kamion_vydej['hmotnost_krivych'] or 0
 
-    for zaznam in zpracovano_za_mesic:
-        mesic = zaznam['mesic']
-        zakaznik = zaznam['zakaznik_zkratka']
+    for mesic, zakaznik, hmotnost, rovnani in _kamiony_processed_rows(rok, target_states, candidate):
+        if zakaznik is None:
+            continue
         pohyby = mesicni_pohyby[mesic][zakaznik]
-        pohyby['zpracovano'] += zaznam['zpracovano'] or Decimal('0')
-        pohyby['hmotnost_krivych_zpracovanych'] += (
-            zaznam['hmotnost_krivych_zpracovanych'] or Decimal('0')
-        )
+        pohyby['zpracovano'] += hmotnost
+        if rovnani in krive_stavy:
+            pohyby['hmotnost_krivych_zpracovanych'] += hmotnost
 
     # Přidání celkových součtů pro každý měsíc
     for mesic, zakaznici_pohyby in mesicni_pohyby.items():

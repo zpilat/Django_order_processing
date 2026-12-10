@@ -2743,6 +2743,7 @@ class DashboardKamionyViewTests(ViewsTestBase):
 		historical_year = current_year - 1
 		Bedna.history.filter(id=self.b_eur_pr.pk).update(
 			history_date=timezone.make_aware(datetime(historical_year - 1, 12, 31, 12)),
+			zakazka_id=None,
 		)
 		self.b_eur_pr.stav_bedny = StavBednyChoice.ZKONTROLOVANO
 		self.b_eur_pr.rovnat = RovnaniChoice.KRIVA

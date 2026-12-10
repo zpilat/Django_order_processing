@@ -330,10 +330,16 @@ class KontroloriPrehledTests(KontrolaBednyTestBase):
                     response = self.client.get(self.url, {'ukazatel': metric}, HTTP_HX_REQUEST=htmx)
                     comparison = response.context['porovnani']
                     self.assertEqual(comparison['selected'], selected)
+                    charts = {chart['key']: chart['rows'] for chart in comparison['charts']}
+                    self.assertEqual(list(charts), ['kontroly', 'neshody', 'doba'])
                     self.assertEqual([
-                        (row['name'], row['value'], row['width']) for row in comparison['rows']
+                        (row['name'], row['value'], row['width']) for row in charts[selected]
                     ], expected)
-                    self.assertContains(response, f'id="kontrolori-ukazatel" value="{selected}"')
+                    self.assertContains(response, 'id="kontrolori-ukazatel" class="kontrolori-metric-picker m-0" hx-preserve')
+                    self.assertContains(response, f'value="{selected}" checked', count=1)
+                    self.assertNotContains(response, f'hx-get="{self.url}?ukazatel=')
+                    for chart_key in charts:
+                        self.assertContains(response, f'data-ukazatel="{chart_key}"', count=1)
                     self.assertContains(response, '<table ', count=1)
                     self.assertContains(response, '<h3 class="h6 text-break mb-0">Celkem</h3>')
                     self.assertContains(response, '<h3 class="h6 text-break mb-0">Jan Novák</h3>')

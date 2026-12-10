@@ -22,7 +22,7 @@
   overflow-wrap: anywhere;
 }
 
-.kontrolori-metric-picker .btn[aria-current="true"] {
+.kontrolori-metric-picker .btn-check:checked + .btn {
   background-color: var(--dashboard-blue);
   border-color: var(--dashboard-blue);
   color: #fff;
@@ -30,6 +30,17 @@
 
 .kontrolori-comparison {
   --kontrolori-bar-color: var(--dashboard-blue);
+  display: none;
+}
+
+.kontrolori-comparison-card--empty .kontrolori-metric-picker {
+  display: none;
+}
+
+.kontrolori-comparison-card:has(#kontrolori-metrika-kontroly:checked) [data-ukazatel="kontroly"],
+.kontrolori-comparison-card:has(#kontrolori-metrika-neshody:checked) [data-ukazatel="neshody"],
+.kontrolori-comparison-card:has(#kontrolori-metrika-doba:checked) [data-ukazatel="doba"] {
+  display: block;
 }
 
 .kontrolori-comparison[data-ukazatel="neshody"] {

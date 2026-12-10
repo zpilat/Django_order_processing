@@ -6,7 +6,8 @@
   </div>
   <div class="dashboard-heading-actions">
     <span class="dashboard-updated"><span class="dashboard-live-dot" aria-hidden="true"></span> Aktualizováno {{ current_time|date:"d.m.Y H:i" }} · obnova po 60 s</span>
-    <a class="btn dashboard-back" href="{% url 'kontrolori_prehled' %}{% if porovnani.selected != 'kontroly' %}?ukazatel={{ porovnani.selected }}{% endif %}">Obnovit</a>
+    <a class="btn dashboard-back" href="{% url 'kontrolori_prehled' %}{% if porovnani.selected != 'kontroly' %}?ukazatel={{ porovnani.selected }}{% endif %}"
+       hx-get="{% url 'kontrolori_prehled' %}" hx-target="#kontrolori-content" hx-sync="#kontrolori-content:replace">Obnovit</a>
   </div>
 </header>
 
