@@ -69,7 +69,7 @@ class MapaVyrobyTests(ViewsTestBase):
         self.assertEqual(self._zona(partial.context, 'navezeno', 'A'), [delivered])
         self.assertEqual(self._zona(partial.context, 'kontrola', 'Pozastaveno'), [paused])
         self.assertEqual([zona['nazev'] for zona in partial.context['kontrola']], [
-            'Zpracování – ke kontrole', 'Kontrola – probíhá', 'Neshoda – mimo křivost', 'Pozastaveno',
+            'Zpracováno - ke kontrole', 'Kontrola – probíhá', 'Neshoda – mimo křivost', 'Pozastaveno',
         ])
         self.assertEqual(partial.context['prijem'], [{'nazev': 'EUR', 'bedny': [self.b_eur_pr]}])
         self.assertEqual(partial.context['expedice'], [{'nazev': 'EUR', 'bedny': [self.b_vydej]}])
@@ -348,7 +348,7 @@ class MapaVyrobyTests(ViewsTestBase):
 
         self.assertEqual([karta['bedny'] for karta in mapa['stoly_po_kaleni']], [[aktivni_bedna]])
         self.assertEqual([karta['bedny'] for karta in mapa['rady_pracovist'][1][0]['sarze']], [[]])
-        self.assertEqual(self._zona(mapa, 'kontrola', 'Zpracování – ke kontrole'), [bedna_ke_kontrole])
+        self.assertEqual(self._zona(mapa, 'kontrola', 'Zpracováno - ke kontrole'), [bedna_ke_kontrole])
         self.assertEqual(self._zona(mapa, 'kontrola', 'Pozastaveno'), [pozastavena_bedna])
         self.assertEqual(mapa['bedny_bez_umisteni'], [])
 

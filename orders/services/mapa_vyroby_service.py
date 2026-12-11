@@ -249,7 +249,7 @@ def build_mapa_vyroby(now):
             zkontrolovano.extend(skupiny((zona, nazev)))
 
     kontrola = skupiny(
-        ('ke_kontrole', 'Zpracování – ke kontrole'),
+        ('ke_kontrole', 'Zpracováno - ke kontrole'),
         ('kontrola_probiha', 'Kontrola – probíhá'),
         ('neshoda', 'Neshoda – mimo křivost'),
     )
