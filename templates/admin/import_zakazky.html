@@ -107,6 +107,9 @@
                   <th scope="col">Číslo bedny</th>
                 {% endif %}
                 <th scope="col">Artikl</th>
+                {% if row.priorita %}
+                  <th scope="col">Priorita</th>
+                {% endif %}
                 <th scope="col">Ø</th>
                 <th scope="col">Délka</th>
                 <th scope="col">Výrobní zakázka</th>
@@ -144,6 +147,9 @@
                 <td>{{ row.behalter_nr }}</td>
               {% endif %}
               <td>{{ row.artikl }}</td>
+              {% if row.priorita %}
+                <td>{% if row.priorita == 'P1' or row.priorita == 'P2' %}{{ row.priorita }}{% endif %}</td>
+              {% endif %}
               <td style="text-align: center;">{{ row.prumer }}</td>
               <td style="text-align: center;">{{ row.delka }}</td>
               <td>{{ row.vyrobni_zakazka }}</td>

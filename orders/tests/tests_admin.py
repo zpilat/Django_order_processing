@@ -396,24 +396,25 @@ class KamionAdminTests(AdminBase):
         typ_hlavy_import = TypHlavy.objects.create(nazev='TK', popis='Test')
 
         predpis_column_name = 'n. Zg. / \n' 'as drg'
+        crate_count = 6
         df_data = {
-            'Abhol- datum': ['2024-01-01', '2024-01-01'],
-            'Unnamed: 7': ['10 x 50', '10 x 50'],
-            'Bezeichnung': ['desc 1', 'desc 2'],
-            'Sonder / Zusatzinfo': ['', ''],
-            'Artikel- nummer': ['A1', 'A1'],
-            predpis_column_name: ['123', '123'],
-            'Material- charge': ['M1', 'M1'],
-            'Material': ['steel', 'steel'],
-            'Ober- fläche': ['ZP', 'ZN'],
-            'Be-schich-tung': ['L1', 'L2'],
-            'Gewicht in kg': [1, 1],
-            'Gew.': [1, 1],
-            'Tara kg': [1, 1],
-            'Behälter-Nr.:': [1, 2],
-            'Lief.': ['L1', 'L1'],
-            'Fertigungs- auftrags Nr.': ['F1', 'F2'],
-            'Unnamed: 6': ['TK', 'TK'],
+            'Abhol- datum': ['2024-01-01'] * crate_count,
+            'Unnamed: 7': ['10 x 50'] * crate_count,
+            'Bezeichnung': ['desc'] * crate_count,
+            'Sonder / Zusatzinfo': ['eilig', 'SEHR EILIG', 'eilig', 'sonstige Hinweise', 'EILIG', None],
+            'Artikel- nummer': ['A1'] * crate_count,
+            predpis_column_name: ['123'] * crate_count,
+            'Material- charge': ['M1'] * crate_count,
+            'Material': ['steel'] * crate_count,
+            'Ober- fläche': ['ZP', 'ZP', 'ZP', 'ZN', 'ZN', 'ZB'],
+            'Be-schich-tung': ['L1'] * crate_count,
+            'Gewicht in kg': [1] * crate_count,
+            'Gew.': [1] * crate_count,
+            'Tara kg': [1] * crate_count,
+            'Behälter-Nr.:': list(range(1, crate_count + 1)),
+            'Lief.': ['L1'] * crate_count,
+            'Fertigungs- auftrags Nr.': [f'F{i}' for i in range(crate_count)],
+            'Unnamed: 6': ['TK'] * crate_count,
         }
         import pandas as pandas_mod
         df = pandas_mod.DataFrame(df_data)
@@ -433,7 +434,13 @@ class KamionAdminTests(AdminBase):
             bedna_before = Bedna.objects.count()
             preview_resp = self.admin.import_view(valid_req)
 
-        self.assertEqual(preview_resp.status_code, 200)
+        self.assertContains(preview_resp, '<th scope="col">Priorita</th>', html=True)
+        self.assertContains(preview_resp, '<td>P1</td>', count=3, html=True)
+        self.assertContains(preview_resp, '<td>P2</td>', count=2, html=True)
+        self.assertContains(preview_resp, '<td>A1</td><td></td>', count=1, html=True)
+        self.assertNotContains(preview_resp, '<td>P3</td>', html=True)
+        self.assertEqual(Zakazka.objects.count(), zak_before)
+        self.assertEqual(Bedna.objects.count(), bedna_before)
         tmp_token = next(iter(valid_req.session.get('import_tmp_files', {})), None)
         self.assertTrue(tmp_token)
 
@@ -459,8 +466,14 @@ class KamionAdminTests(AdminBase):
                     delta_bedna=delta_bedna,
                 )
             )
-        self.assertEqual(Zakazka.objects.count(), zak_before + 2)
-        self.assertEqual(Bedna.objects.count(), bedna_before + 2)
+        self.assertEqual(Zakazka.objects.count(), zak_before + 3)
+        self.assertEqual(Bedna.objects.count(), bedna_before + crate_count)
+        orders = Zakazka.objects.filter(kamion_prijem=self.kamion, artikl='A1')
+        self.assertEqual(dict(orders.values_list('povrch', 'priorita')), {
+            'ZP': PrioritaChoice.VYSOKA,
+            'ZN': PrioritaChoice.STREDNI,
+            'ZB': PrioritaChoice.NIZKA,
+        })
 
         # cleanup created objects
         Zakazka.objects.all().delete()
@@ -527,7 +540,7 @@ class KamionAdminTests(AdminBase):
             bedna_before = Bedna.objects.count()
             preview_resp = self.admin.import_view(valid_req)
 
-        self.assertEqual(preview_resp.status_code, 200)
+        self.assertNotContains(preview_resp, '<th scope="col">Priorita</th>', html=True)
         tmp_token = next(iter(valid_req.session.get('import_tmp_files', {})), None)
         self.assertTrue(tmp_token)
 

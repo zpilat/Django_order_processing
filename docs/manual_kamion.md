@@ -196,9 +196,12 @@ Importní workflow:
 
 Vyberte právě jeden kamion příjem bez zakázek a spusťte import dodacího listu. V náhledu zkontrolujte hlavičky, artikly, rozměry, předpisy a rozdělení do beden. Soubor zůstává dostupný mezi náhledem a potvrzením; po opravě vstupního Excelu nahrajte jeho novou verzi.
 
+U Eurotecu zkontrolujte také sloupec **Priorita**. U každé bedny ukazuje P1 nebo P2 podle priority celé zakázky. U zakázek s výchozí prioritou je buňka prázdná.
+
 Poznámky:
 
 - Používají se importní strategie podle zákazníka (např. EUR, SPX).
+- U Eurotecu (EUR) se priorita celé zakázky určuje z poznámek `Sonder / Zusatzinfo` u všech jejích beden. Pokud alespoň jedna poznámka obsahuje `sehr eilig`, zakázka dostane P1. Jinak stačí `eilig` v jedné poznámce pro P2. Bez obou označení se použije výchozí priorita P3 (`--`). Na velikosti písmen nezáleží.
 - Pokud se objeví chyby, import se neuloží.
 - Podporovaný formát je `.xlsx`; výchozí limit souboru je 10 MB, měnit jej může správce pomocí `EXCEL_UPLOAD_MAX_SIZE_MB`.
 - Artikl se normalizuje na text bez nežádoucí koncovky `.0`. Počet načítaných řádků závisí na strategii zákazníka.

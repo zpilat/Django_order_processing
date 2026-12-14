@@ -64,6 +64,11 @@ POSTGRES_HOST=127.0.0.1
 POSTGRES_PORT=5432
 ```
 
+Start your local PostgreSQL server before running Django commands. For the
+portable installation under `%LOCALAPPDATA%\pgdev`, follow the
+[PowerShell startup steps](README.md#spuštění-přenosného-postgresql) and set
+`POSTGRES_PORT=5433` in `.env`.
+
 Run commands from the repository root using its virtual environment:
 
 ```powershell
@@ -126,6 +131,8 @@ option to continue to PDF. See the Czech [truck manual](docs/manual_kamion.md)
 for the workflow and permissions.
 
 Start XLSX import for exactly one inbound truck without orders. Review the preview before confirming. Customer strategies (such as EUR and SPX) define the file layout. `EXCEL_UPLOAD_MAX_SIZE_MB` controls file size (10 MB by default); the uploaded file is retained between preview and confirmation.
+
+For Eurotec imports, each order gets the highest priority found in its crate notes. `sehr eilig` sets P1 and `eilig` sets P2. Both values appear in the preview's **Priorita** (Priority) column. See the [truck manual](docs/manual_kamion.md#8-import-zakázek-z-excelu).
 
 Chemical import is a separate action for an inbound truck with crates. It reads JSON files from `CHEMISTRY_INCOMING_DIR`, checks Vanta export availability and archives processed files to `CHEMISTRY_ARCHIVE_DIR`. See the [truck manual](docs/manual_kamion.md).
 

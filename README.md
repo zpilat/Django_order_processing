@@ -68,6 +68,11 @@ POSTGRES_HOST=127.0.0.1
 POSTGRES_PORT=5432
 ```
 
+Před migracemi a spuštěním Django spusťte místní PostgreSQL podle své instalace.
+Pro přenosnou instalaci v `%LOCALAPPDATA%\pgdev` použijte
+[postup níže](#spuštění-přenosného-postgresql) a nastavte v `.env`
+`POSTGRES_PORT=5433`.
+
 ```powershell
 .\venv\Scripts\python.exe manage.py migrate
 .\venv\Scripts\python.exe manage.py createsuperuser
@@ -77,6 +82,30 @@ POSTGRES_PORT=5432
 Otevřete `http://127.0.0.1:8000/` nebo `/admin/`. Účet s příznakem staff se z úvodní stránky přesměruje do administrace; ostatní přihlášení uživatelé dostanou provozní rozcestník. Operace vyžadují přidělená oprávnění. Naplňte číselníky zákazníků, předpisů, pozic a pracovišť. Rychlé založení šarže potřebuje jednoznačně určené pracoviště typu **Nakládání**.
 
 WeasyPrint potřebuje také systémové knihovny pro vykreslování textu. Při selhání PDF ověřte jejich instalaci a načítání statických souborů podle `WEASYPRINT_BASEURL` v [settings.py](order_processing/settings.py).
+
+### Spuštění přenosného PostgreSQL
+
+V novém okně PowerShellu vložte celý blok. Příkazy používají existující
+datový adresář `%LOCALAPPDATA%\pgdev\data` a port `5433`.
+
+```powershell
+$pgRoot = Join-Path $env:LOCALAPPDATA 'pgdev'
+$pgBin = Join-Path $pgRoot 'pgsql\bin'
+$devPort = 5433
+& (Join-Path $pgBin 'pg_isready.exe') -h 127.0.0.1 -p $devPort -q
+if ($LASTEXITCODE -eq 2) {
+    & (Join-Path $pgBin 'pg_ctl.exe') -D "$pgRoot\data" -l "$pgRoot\postgres.log" -o "-h 127.0.0.1 -p $devPort" -w start
+}
+& (Join-Path $pgBin 'pg_isready.exe') -h 127.0.0.1 -p $devPort
+```
+
+Jestliže je PostgreSQL vypnutý, blok ho spustí. Výstup
+`127.0.0.1:5433 - accepting connections` potvrzuje, že je připravený.
+Při chybě spuštění zobrazte poslední řádky protokolu příkazem
+`Get-Content -LiteralPath "$pgRoot\postgres.log" -Tail 30`.
+
+Pro běžnou práci potom z kořene repozitáře spusťte Django příkazem
+`.\venv\Scripts\python.exe manage.py runserver`.
 
 ### Volba databáze
 
@@ -129,6 +158,8 @@ původního sloupce obalu. Chybějící hodnoty vyvolají upozornění s možnos
 pokračovat do PDF. Postup a oprávnění jsou v [manuálu kamionů](docs/manual_kamion.md).
 
 Import XLSX spouštějte nad právě jedním kamionem příjem bez zakázek. Nejprve zkontrolujte náhled a potom potvrďte import. Formát se řídí strategií zákazníka (například EUR nebo SPX); limit velikosti souboru nastavuje `EXCEL_UPLOAD_MAX_SIZE_MB` (výchozí 10 MB). Nahraný soubor se zachová mezi náhledem a potvrzením.
+
+Při importu Eurotecu má celá zakázka nejvyšší prioritu nalezenou v poznámkách jejích beden. `sehr eilig` znamená P1 a `eilig` P2. Obě hodnoty můžete zkontrolovat ve sloupci **Priorita** v náhledu. Podrobnosti jsou v [manuálu kamionů](docs/manual_kamion.md#8-import-zakázek-z-excelu).
 
 Chemická měření se importují samostatnou akcí nad jedním kamionem příjem s bednami. Import čte JSONy z `CHEMISTRY_INCOMING_DIR`, kontroluje dostupnost exportů Vanta a archivuje zpracované soubory do `CHEMISTRY_ARCHIVE_DIR`. Postup je v [manuálu kamionů](docs/manual_kamion.md).
 

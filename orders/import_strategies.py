@@ -152,6 +152,10 @@ class EURImportStrategy(BaseImportStrategy):
             return PrioritaChoice.NIZKA
         df['priorita'] = df.apply(priorita, axis=1)
 
+        # Nejvyšší prioritu má nejnižší kód (P1, P2, P3).
+        klice_zakazek = df.apply(self.get_cache_key, axis=1)
+        df['priorita'] = df.groupby(klice_zakazek, sort=False)['priorita'].transform('min')
+
         # Celozávit dle popisu
         def celozavit(row):
             if pd.notna(row['popis']) and 'konstrux' in row['popis'].lower():
@@ -250,6 +254,7 @@ class EURImportStrategy(BaseImportStrategy):
                 'datum': datum_fmt,
                 'behalter_nr': beh_nr,
                 'artikl': str(r.get('artikl')).strip() if pd.notna(r.get('artikl')) else error_values,
+                'priorita': r['priorita'],
                 'prumer': r.get('prumer') if pd.notna(r.get('prumer')) else error_values,
                 'delka': r.get('delka') if pd.notna(r.get('delka')) else error_values,
                 'predpis': predpis_val,

@@ -163,7 +163,7 @@ $devDb = 'orders_dev'
 $devRole = 'order_user'
 $dbAdmin = 'postgres'
 $dumpFile = Join-Path $PWD 'tmp\orders_prod_latest.dump'
-foreach ($tool in @('pg_restore.exe', 'dropdb.exe', 'createdb.exe', 'pg_ctl.exe')) {
+foreach ($tool in @('pg_restore.exe', 'dropdb.exe', 'createdb.exe')) {
     if (-not (Test-Path -LiteralPath (Join-Path $pgBin $tool) -PathType Leaf)) {
         throw "Nastroj $tool nebyl nalezen v $pgBin. Opravte cestu pred pokracovanim."
     }
@@ -180,13 +180,10 @@ zkontrolovanému 9. 11. 2026. **Na daném počítači je vždy porovnejte s jeho
 nemusí se jmenovat `postgres`. Role `$devRole` už musí v místním PostgreSQL
 existovat a musíte znát její lokální heslo. Role se dumpem nevytvářejí.
 
-Pokud jste místní PostgreSQL předtím zastavili, spusťte jej následujícím
-příkazem. Pokud už běží, tento blok vynechte:
-
-```powershell
-& (Join-Path $pgBin 'pg_ctl.exe') -D "$pgRoot\data" -l "$pgRoot\postgres.log" -o "-h 127.0.0.1 -p $devPort" -w start
-if ($LASTEXITCODE -ne 0) { throw 'Spusteni lokalniho PostgreSQL selhalo.' }
-```
+Spuštění a kontrolu dostupnosti přenosné instalace popisuje
+[spuštění přenosného PostgreSQL](../README.md#spuštění-přenosného-postgresql).
+Blok z README můžete spustit v samostatném okně PowerShellu. V obnově
+pokračujte v okně s proměnnými pro obnovu, až PostgreSQL přijímá připojení.
 
 ### 2. Stáhnout a zkontrolovat dump před smazáním databáze
 
