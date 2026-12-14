@@ -1,11 +1,13 @@
 from django.test import TestCase, RequestFactory
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.admin.sites import AdminSite
 from django.http import HttpResponse
 from django.urls import reverse
 from django.core.management import call_command
 from django.db import IntegrityError
+from django.template.loader import render_to_string
 
 from decimal import Decimal
 from unittest.mock import patch, Mock
@@ -18,7 +20,7 @@ import json
 from orders.models import (
     Zakaznik, Kamion, Zakazka, Bedna, Predpis, TypHlavy,
     Odberatel, Pozice, PoziceZakazkaOrder, Rozpracovanost, RozpracovanostBednaSnapshot, Cena,
-    Zarizeni, Sarze, SarzeKrok, SarzeKrokBedna, KontrolaBedny, MereniBedny,
+    Zarizeni, Sarze, SarzeKrok, SarzeKrokBedna, KontrolaBedny, MereniBedny, OdeslaniDoZinkovny,
 )
 from orders.choices import (
     KamionChoice,
@@ -31,6 +33,7 @@ from orders.choices import (
 )
 from orders import actions
 from orders.admin import BednaAdmin
+from orders.services.zinkovani_service import tisk_dl_zinkovny
 
 
 class ActionsBase(TestCase):
@@ -2582,8 +2585,12 @@ class StatusChangeActionsTests(ActionsBase):
         self.bedna.refresh_from_db()
         self.assertEqual(self.bedna.rovnat, RovnaniChoice.VYROVNANA)
 
-    def test_odeslat_na_zinkovani_action_updates_state_and_exports_csv(self):
-        admin_obj = self._messaging_admin()
+    def test_odeslani_do_zinkovny_ulozi_doklad_a_tiskne_puvodni_udaje(self):
+        self.client.force_login(self.user)
+        self.odberatel.nabizet_pro_zinkovani = True
+        self.odberatel.adresa = 'Původní 12'
+        self.odberatel.save()
+        jina_firma = Odberatel.objects.create(nazev='Jiná firma', zkraceny_nazev='Jiná', zkratka='JIN')
         self.zakazka.povrch = 'Zn'
         self.zakazka.popis = 'Popis Z'
         self.zakazka.save(update_fields=['povrch', 'popis'])
@@ -2598,27 +2605,104 @@ class StatusChangeActionsTests(ActionsBase):
         bedna.mnozstvi = 4
         bedna.save(update_fields=['cislo_bedny', 'hmotnost', 'mnozstvi'])
 
-        req = self.get_request('post')
-        resp = actions.odeslat_na_zinkovani_action(admin_obj, req, Bedna.objects.filter(id=bedna.id))
+        bedny_url = reverse('admin:orders_bedna_changelist') + '?zinkovani=KZ'
+        data = {'action': 'odeslat_na_zinkovani_action', '_selected_action': [bedna.pk]}
+        potvrzeni = self.client.post(bedny_url, {**data, 'index': '0'})
+        self.assertContains(potvrzeni, 'Potvrdit odeslání a otevřít PDF')
+        self.assertEqual(potvrzeni.context['form'].initial['zinkovna'], self.odberatel.pk)
+        self.assertFalse(OdeslaniDoZinkovny.objects.exists())
+        data.update(apply='1', datum='2026-12-14', poznamka='Poznámka k závozu')
+        neplatne = self.client.post(bedny_url, {**data, 'zinkovna': jina_firma.pk})
+        self.assertTrue(neplatne.context['form'].has_error('zinkovna', 'invalid_choice'))
+        self.assertFalse(OdeslaniDoZinkovny.objects.exists())
 
-        self.assertIsNotNone(resp)
-        self.assertIsInstance(resp, HttpResponse)
+        resp = self.client.post(bedny_url, {**data, 'zinkovna': self.odberatel.pk})
+        odeslani = OdeslaniDoZinkovny.objects.get()
+        polozka = odeslani.polozky.get()
+        pdf_url = reverse('admin:orders_odeslanidozinkovny_tisk_dl', args=[odeslani.pk])
+        self.assertRedirects(resp, pdf_url, fetch_redirect_response=False)
+        self.assertEqual(odeslani.datum, date(2026, 12, 14))
+        self.assertEqual(odeslani.vytvoril, self.user)
+        self.assertEqual(polozka.bedna, bedna)
+        self.assertEqual(polozka.zakazka, self.zakazka)
+        self.assertEqual(polozka.zakaznik, self.zakaznik)
+        self.assertEqual((polozka.hmotnost, polozka.mnozstvi, polozka.povrch), (Decimal('2.5'), 4, 'Zn'))
         bedna.refresh_from_db()
         self.assertEqual(bedna.zinkovat, ZinkovaniChoice.V_ZINKOVNE)
 
-        rows = list(csv.reader(io.StringIO(resp.content.decode('utf-8-sig')), delimiter=';'))
-        self.assertGreaterEqual(len(rows), 2)
-        header = rows[0]
-        self.assertIn('Číslo bedny', header)
-        self.assertIn('Č.b. zák.', header)
-        self.assertEqual(rows[1][0], '123')
-        self.assertEqual(rows[1][1], '')
-        self.assertEqual(rows[1][2], '')
-        self.assertEqual(rows[1][3], 'Popis Z')
-        self.assertEqual(rows[1][4], self.zakazka.artikl)
-        self.assertEqual(rows[1][6], '2,5')
-        self.assertEqual(rows[1][7], '4')
-        self.assertEqual(rows[1][9], 'Zn')
+        self.client.post(bedny_url, {**data, 'zinkovna': self.odberatel.pk})
+        self.assertEqual(OdeslaniDoZinkovny.objects.count(), 1)
+        self.odberatel.delete()
+        Zakazka.objects.filter(pk=self.zakazka.pk).update(popis='Opravený popis')
+        Bedna.objects.filter(pk=bedna.pk).update(zinkovat=ZinkovaniChoice.POZINKOVANO, hmotnost=8, mnozstvi=9)
+        with patch('orders.services.zinkovani_service.render_to_string', wraps=render_to_string) as render_dl:
+            pdf = self.client.get(pdf_url)
+        self.assertEqual(pdf['Content-Type'], 'application/pdf')
+        self.assertTrue(pdf.content.startswith(b'%PDF'))
+        self.assertIn(odeslani.cislo_dl, pdf['Content-Disposition'])
+        context = render_dl.call_args.args[1]
+        self.assertEqual(context['odeslani'].zinkovna['adresa'], 'Původní 12')
+        self.assertEqual(context['zakazky'][0]['bedny'][0].popis, 'Popis Z')
+        self.assertEqual(context['soucty']['netto'], Decimal('2.5'))
+        self.assertEqual(context['soucty']['kusy'], 4)
+
+        prehled = reverse('admin:orders_odeslanidozinkovny_changelist')
+        detail = reverse('admin:orders_odeslanidozinkovny_change', args=[odeslani.pk])
+        self.assertContains(self.client.get(prehled, {'q': bedna.cislo_bedny}), odeslani.cislo_dl)
+        self.assertContains(self.client.get(detail), 'Původní 12')
+        opakovany_tisk = self.client.post(prehled, {
+            'action': 'vytisknout_dodaci_list', 'index': '0', '_selected_action': [odeslani.pk],
+        })
+        self.assertRedirects(opakovany_tisk, pdf_url, fetch_redirect_response=False)
+
+        pracovnik = get_user_model().objects.create_user('tisk-zinkovny', is_staff=True)
+        self.client.force_login(pracovnik)
+        self.assertEqual(self.client.get(pdf_url).status_code, 403)
+        pracovnik.user_permissions.add(Permission.objects.get(codename='change_bedna'))
+        self.assertContains(self.client.get(prehled), odeslani.cislo_dl)
+        self.assertContains(self.client.get(detail), 'Původní 12')
+        self.assertEqual(self.client.post(detail, {'poznamka': 'Změna'}).status_code, 403)
+
+    def test_pdf_zinkovny_seskupi_bedny_podle_zakazky_a_spocita_hmotnost_vrutu(self):
+        druha_zakazka = Zakazka.objects.create(
+            kamion_prijem=self.kamion_prijem, artikl=self.zakazka.artikl, popis=self.zakazka.popis,
+            prumer=1, delka=1, predpis=self.predpis, typ_hlavy=self.typ_hlavy,
+        )
+        odeslani = OdeslaniDoZinkovny.objects.create(
+            cislo_dl='ZIN-2026-0010', datum=date(2026, 12, 14),
+            zinkovna_nazev='Zinkovna', zinkovna={}, odesilatel={},
+        )
+        for cislo, zakazka, hmotnost, mnozstvi in (
+            (1001, self.zakazka, '2.5', 201),
+            (1002, self.zakazka, '2.0', 300),
+            (1003, druha_zakazka, '5.0', 0),
+            (1004, druha_zakazka, None, None),
+        ):
+            odeslani.polozky.create(
+                zakazka=zakazka, cislo_bedny=cislo, behalter_nr='ZakaznickeCislo',
+                artikl=zakazka.artikl, popis='Vrut do dřeva', prumer=1, delka=1,
+                hmotnost=Decimal(hmotnost) if hmotnost is not None else None, mnozstvi=mnozstvi,
+            )
+
+        with patch('orders.services.zinkovani_service.HTML') as tvorba_pdf:
+            tvorba_pdf.return_value.write_pdf.return_value = b'%PDF'
+            tisk_dl_zinkovny(odeslani)
+        html = tvorba_pdf.call_args.kwargs['string']
+        skupiny = html.split('<tbody class="zakazka">')[1:]
+        self.assertEqual(len(skupiny), 2)
+        for skupina in skupiny:
+            self.assertEqual(skupina.count('rowspan="2"'), 6)
+            self.assertEqual(skupina.count('Vrut do dřeva'), 1)
+            self.assertEqual(skupina.count('<td class="spolecny" rowspan="2"></td>'), 2)
+        self.assertEqual(html.count('<thead>'), 1)
+        self.assertNotIn('<caption', html)
+        self.assertNotIn('ZakaznickeCislo', html)
+        self.assertIn('Hmotnost vrutu (g)', html)
+        self.assertIn('rowspan="2">8,98</td>', skupiny[0])
+        self.assertIn('rowspan="2">—</td>', skupiny[1])
+        souhrn = html.split('<div class="souhrn">', 1)[1].split('</div>', 1)[0]
+        self.assertLess(souhrn.index('4</strong> bedny'), souhrn.index('9,5</strong> kg (vyplněné)'))
+        self.assertLess(souhrn.index('9,5</strong> kg (vyplněné)'), souhrn.index('501</strong> ks (vyplněné)'))
 
     def test_export_na_zinkovani_action_exports_without_state_change(self):
         admin_obj = self._messaging_admin()

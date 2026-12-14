@@ -1,0 +1,47 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'admin/css/forms.css' %}">
+{% endblock %}
+
+{% block content %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="odeslat_na_zinkovani_action">
+    {{ form.non_field_errors }}
+    <fieldset class="module aligned">
+      {% for field in form %}
+        <div class="form-row">
+          {{ field.errors }}
+          <div class="flex-container">{{ field.label_tag }} {{ field }}</div>
+        </div>
+      {% endfor %}
+    </fieldset>
+    <div class="module" style="overflow-x: auto">
+      <table>
+        <caption>Vybrané bedny ({{ bedny|length }})</caption>
+        <thead>
+          <tr><th>Číslo bedny</th><th>Artikl</th><th>Popis</th><th>Netto kg</th><th>Počet ks</th></tr>
+        </thead>
+        <tbody>
+          {% for bedna in bedny %}
+            <tr>
+              <th scope="row">
+                {{ bedna.cislo_bedny }}
+                <input type="hidden" name="{{ action_checkbox_name }}" value="{{ bedna.pk }}">
+              </th>
+              <td>{{ bedna.zakazka.artikl }}</td><td>{{ bedna.zakazka.popis }}</td>
+              <td>{{ bedna.hmotnost|default_if_none:"—" }}</td><td>{{ bedna.mnozstvi|default_if_none:"—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="submit-row">
+      <a href="{{ changelist_url }}" class="button cancel-link">Zpět na bedny</a>
+      <input type="submit" name="apply" value="Potvrdit odeslání a otevřít PDF" class="default">
+    </div>
+  </form>
+{% endblock %}

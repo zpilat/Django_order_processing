@@ -23,7 +23,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from weasyprint import HTML
 from weasyprint import CSS
 
-from .models import Zakazka, Bedna, Kamion, Zakaznik, Pozice, PoziceZakazkaOrder, Rozpracovanost, Cena, Zarizeni, Sarze, SarzeKrok, SarzeKrokBedna, KontrolaBedny
+from .models import Zakazka, Bedna, Kamion, Zakaznik, Pozice, PoziceZakazkaOrder, Rozpracovanost, Cena, Zarizeni, Sarze, SarzeKrok, SarzeKrokBedna
 from .utils import (
     utilita_tisk_dokumentace,
     utilita_tisk_dokumentace_sablony,
@@ -62,8 +62,9 @@ from .services.vanta_probe_service import probe_vanta_exports
 from .services.history_service import history_transitions_to_qs, update_queryset_with_history
 from .services.atypicky_prubeh_service import prevest_na_atypicky_prubeh
 from .services.pozice_beden_service import get_bedny_podle_pozice
+from .services.zinkovani_service import overit_bedny_pro_zinkovani, ulozit_odeslani_do_zinkovny
 from django.urls import reverse
-from .forms import VyberKamionVydejForm, OdberatelForm, KNavezeniForm, NavezenoForm, SarzeKrokActionInitForm
+from .forms import VyberKamionVydejForm, OdberatelForm, KNavezeniForm, NavezenoForm, SarzeKrokActionInitForm, OdeslaniDoZinkovnyForm
 from .choices import (
     KamionChoice,
     StavBednyChoice,
@@ -71,7 +72,6 @@ from .choices import (
     TryskaniChoice,
     TypZarizeniChoice,
     ZinkovaniChoice,
-    UvolneniKontrolyChoice,
     PrioritaChoice,
     StavSarzeChoice,
     STAV_BEDNY_SKLADEM,
@@ -2383,77 +2383,45 @@ def oznacit_otryskana_action(modeladmin, request, queryset):
     return None
 
 
-@admin.action(description="Označit V ZINKOVNĚ a vyexportovat DL", permissions=('change',))
+@admin.action(description='Odeslat do zinkovny a vystavit dodací list', permissions=('change',))
 def odeslat_na_zinkovani_action(modeladmin, request, queryset):
-    """
-    Pod zámkem ověří ZKONTROLOVANO, ZINKOVAT a uložené rozhodnutí bez
-    nepotvrzených změn měření. Neshoda smí projít u atypické bedny nebo se
-    samotnou Křivostí. Celý výběr přepne na V ZINKOVNĚ s historií
-    a vrátí CSV pro externí zinkovnu. Starší limity znovu nevyhodnocuje.
-    """
-    export_ids = set(queryset.values_list('pk', flat=True))
-    if not export_ids:
+    potvrzeno = 'apply' in request.POST
+    ids = set(queryset.values_list('pk', flat=True))
+    if not ids or (
+        potvrzeno and {str(pk) for pk in ids} != set(request.POST.getlist(helpers.ACTION_CHECKBOX_NAME))
+    ):
+        modeladmin.message_user(request, 'Výběr beden se změnil. Obnovte seznam a vyberte bedny znovu.', level=messages.ERROR)
         return None
 
-    with transaction.atomic():
-        locked_qs = Bedna.objects.select_for_update(of=('self',)).filter(pk__in=export_ids).order_by('pk')
-        locked_ids = list(locked_qs.values_list('pk', flat=True))
-        if set(locked_ids) != export_ids:
-            modeladmin.message_user(request, 'Výběr beden se změnil. Obnovte seznam a výběr.', level=messages.ERROR)
-            return None
-        if _abort_if_paused_bedny(modeladmin, request, locked_qs, 'Označit V ZINKOVNĚ a vyexportovat DL'):
-            return None
-
-        if locked_qs.exclude(stav_bedny=StavBednyChoice.ZKONTROLOVANO).exists():
-            modeladmin.message_user(request, 'Všechny vybrané bedny musí být ve stavu ZKONTROLOVANO.', level=messages.ERROR)
-            return None
-
-        if locked_qs.exclude(zinkovat=ZinkovaniChoice.ZINKOVAT).exists():
-            modeladmin.message_user(request, 'Všechny vybrané bedny musí mít zinkování ZINKOVAT.', level=messages.ERROR)
-            return None
-
-        nepotvrzene = list(locked_qs.filter(kontrola__vyzaduje_potvrzeni=True).values_list('cislo_bedny', flat=True))
-        if nepotvrzene:
-            modeladmin.message_user(
-                request, 'Před odesláním do zinkovny po změně měření uložte výstupní kontrolu. '
-                f"Bedny: {', '.join(map(str, nepotvrzene))}.", level=messages.ERROR,
+    form = OdeslaniDoZinkovnyForm(request.POST if potvrzeno else None)
+    try:
+        if potvrzeno and form.is_valid():
+            odeslani = ulozit_odeslani_do_zinkovny(
+                ids=ids, zinkovna_id=form.cleaned_data['zinkovna'].pk, datum=form.cleaned_data['datum'],
+                poznamka=form.cleaned_data['poznamka'], uzivatel=request.user,
             )
-            return None
-        pouze_krivost = {
-            f'kontrola__{field}': field == 'neshoda_krivost'
-            for field in KontrolaBedny.NESHODA_FIELDS
-        }
-        povolene_rozhodnuti = Q(kontrola__uvolneni__in=(
-            UvolneniKontrolyChoice.UVOLNENO, UvolneniKontrolyChoice.UVOLNENO_S_ODCHYLKOU,
-        )) | (
-            Q(kontrola__uvolneni=UvolneniKontrolyChoice.NESHODA)
-            & (Q(atypicky_prubeh=True) | Q(**pouze_krivost))
-        )
-        neuvolnene = list(locked_qs.exclude(povolene_rozhodnuti).values_list('cislo_bedny', flat=True))
-        if neuvolnene:
-            modeladmin.message_user(
-                request, 'Pro odeslání do zinkovny uložte Uvolněno nebo Uvolněno QS s odchylkou, '
-                'případně Neshodu u atypické bedny nebo pouze s důvodem Křivost. '
-                f"Bedny: {', '.join(map(str, neuvolnene))}.", level=messages.ERROR,
-            )
-            return None
-        update_queryset_with_history(
-            locked_qs, user=request.user,
-            change_reason='Odeslání do zinkovny a export dodacího listu.',
-            zinkovat=ZinkovaniChoice.V_ZINKOVNE,
-        )
+            modeladmin.message_user(request, f'Odeslání uloženo. Dodací list {odeslani.cislo_dl}.', level=messages.SUCCESS)
+            return redirect('admin:orders_odeslanidozinkovny_tisk_dl', odeslani.pk)
+        if not potvrzeno:
+            overit_bedny_pro_zinkovani(queryset)
+            if not form.fields['zinkovna'].queryset.exists():
+                raise ServiceValidationError('V Odběratelích zapněte alespoň u jedné firmy volbu Nabízet pro naše zinkování.')
+    except ServiceValidationError as exc:
+        modeladmin.message_user(request, str(exc), level=messages.ERROR)
+        return None
 
-    # Použijeme čerstvý queryset podle primárních klíčů, aby se neztratil výběr,
-    # pokud původní queryset měl filtr na zinkovat=ZINKOVAT a po update by byl prázdný.
-    export_qs = Bedna.objects.filter(pk__in=export_ids).select_related('zakazka')
-
-    logger.info(
-        f"Uživatel {getattr(request, 'user', None)} označil {export_qs.count()} beden na zinkování a vyexportoval DL do CSV.",
-    )
-    return utilita_export_beden_zinkovani_csv(export_qs, filename_prefix="bedny_na_zinkovani", sort_like_dl=True)
+    return TemplateResponse(request, 'admin/bedna/odeslat_do_zinkovny.html', {
+        **modeladmin.admin_site.each_context(request),
+        'title': 'Odeslat do zinkovny',
+        'opts': modeladmin.model._meta,
+        'form': form,
+        'bedny': queryset.select_related('zakazka').order_by('zakazka_id', 'pk').distinct(),
+        'action_checkbox_name': helpers.ACTION_CHECKBOX_NAME,
+        'changelist_url': request.get_full_path(),
+    })
 
 
-@admin.action(description="Export beden se stavem V ZINKOVNĚ do DL", permissions=('change',))
+@admin.action(description='Exportovat seznam beden v zinkovně (CSV)', permissions=('change',))
 def export_na_zinkovani_action(modeladmin, request, queryset):
     """
     Exportuje bedny ve stavu ZKONTROLOVANO a se zinkováním V ZINKOVNĚ pro externí zinkovnu.
@@ -2461,7 +2429,7 @@ def export_na_zinkovani_action(modeladmin, request, queryset):
     if not queryset.exists():
         return None
 
-    if _abort_if_paused_bedny(modeladmin, request, queryset, "Export beden se stavem V ZINKOVNĚ do DL"):
+    if _abort_if_paused_bedny(modeladmin, request, queryset, 'Exportovat seznam beden v zinkovně (CSV)'):
         return None
 
     if queryset.exclude(stav_bedny=StavBednyChoice.ZKONTROLOVANO).exists():
@@ -2473,7 +2441,7 @@ def export_na_zinkovani_action(modeladmin, request, queryset):
         return None
 
     logger.info(
-        f"Uživatel {getattr(request, 'user', None)} vyexportoval {queryset.count()} beden se zinkováním V ZINKOVNĚ do DL.",
+        f"Uživatel {getattr(request, 'user', None)} vyexportoval seznam {queryset.count()} beden se zinkováním V ZINKOVNĚ.",
     )
     return utilita_export_beden_zinkovani_csv(
         queryset,

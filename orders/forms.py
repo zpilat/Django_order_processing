@@ -742,6 +742,26 @@ class OdberatelForm(forms.Form):
     )
 
 
+class OdeslaniDoZinkovnyForm(forms.Form):
+    zinkovna = forms.ModelChoiceField(
+        queryset=Odberatel.objects.filter(nabizet_pro_zinkovani=True), label='Zinkovna',
+    )
+    datum = forms.DateField(
+        label='Datum odeslání', initial=timezone.localdate, input_formats=['%Y-%m-%d'],
+        widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+    )
+    poznamka = forms.CharField(label='Poznámka do dodacího listu', required=False, widget=forms.Textarea(attrs={'rows': 3}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        zinkovna = self.fields['zinkovna']
+        zinkovna.label_from_instance = lambda firma: f'{firma.nazev} ({firma.mesto})' if firma.mesto else firma.nazev
+        if not self.is_bound:
+            zinkovny = list(zinkovna.queryset.values_list('pk', flat=True)[:2])
+            if len(zinkovny) == 1:
+                self.initial.setdefault('zinkovna', zinkovny[0])
+
+
 class KNavezeniForm(forms.Form):
     """
     Formulář pro výběr pozice pro bednu při změně stavu na k navezení.

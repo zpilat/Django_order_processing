@@ -174,7 +174,10 @@ ani zápis poznámek k navezení. Překročení kapacity pozice zůstává upozo
 
 Pokud je `zinkovat = V ZINKOVNĚ`, bedna musí být ve stavu `ZKONTROLOVANO`.
 
-Akce **Označit V ZINKOVNĚ a vyexportovat DL** vyžaduje u všech vybraných beden:
+Pod filtrem **Zinkování → Nezadáno** nebo **Nezinkovat** vyberte bedny a spusťte
+**Změna stavu zinkování na ZINKOVAT**. Pod filtrem **Zinkování → Zinkovat** je
+pak dostupná akce **Odeslat do zinkovny a vystavit dodací list**. Akce vyžaduje
+u všech vybraných beden:
 
 - výrobní stav **Zkontrolováno** a zinkování **Zinkovat**,
 - zrušené pozastavení,
@@ -188,12 +191,33 @@ bez důvodu nestačí. Bez kontroly nebo s nerozhodnutým uvolněním nelze odes
 ani atypickou bednu. Odeslání nemění uložené rozhodnutí ani důvody neshody.
 Neshoda nadále blokuje **K expedici** a expedici zákazníkovi.
 
-Podmínky se ověřují po zamčení beden. Jediná nevyhovující bedna odmítne celý
-výběr; stav se nezmění, historie nevznikne a dodací list se nevygeneruje.
+Ve formuláři vyberte [zinkovnu](manual_ciselniky.md#odběratelé), ověřte datum
+odeslání a případně doplňte poznámku na dodací list. Je-li v nabídce jediná
+zinkovna, formulář ji předvybere. Po potvrzení aplikace v jedné transakci uloží
+odeslání, položky a přechod všech beden na **V zinkovně**. V historii každé bedny
+je uvedeno číslo dodacího listu. Podmínky se znovu ověřují po zamčení beden.
+Jediná nevyhovující bedna odmítne celý výběr bez zápisu odeslání nebo změny stavu.
 Hlášení o chybějícím uvolnění nebo potvrzení měření uvede čísla beden.
 Uvolněná kontrola se znovu nepřehodnocuje podle pozdější změny zákaznických limitů.
-Samostatný **Export beden se stavem V ZINKOVNĚ do DL** slouží k opakovanému
-vystavení dokladu již odeslaných beden; stav nemění a nové uvolnění nevyžaduje.
+
+Po uložení se otevře PDF. Jestliže se vytvoření PDF nepodaří, otevře se detail
+uloženého odeslání, odkud můžete tisk zopakovat. PDF si při odeslání uložte do
+svého adresáře. V **Logistika → Odeslání do zinkovny** dohledáte odeslání podle
+čísla DL, zinkovny, čísla bedny nebo artiklu. **Vytisknout dodací list** použije
+uložené údaje o odesílateli, zinkovně a položkách i po návratu beden nebo pozdější
+opravě zdrojových údajů. Opakovaný tisk používá aktuální tiskovou šablonu.
+
+V PDF odděluje jednotlivé zakázky linka. Artikl, popis, rozměr, vrstva, povrch
+a hmotnost jednoho vrutu mají společnou buňku přes řádky všech beden zakázky.
+Hmotnost vrutu se vypočítá jako součet netto hmotností dělený součtem kusů
+za zakázku a zobrazí se v gramech na dvě desetinná místa. Pokud u některé bedny
+chybí hmotnost nebo je počet kusů nulový či nezadaný, vytiskne se v tomto
+sloupci pomlčka. Nevyplněná vrstva a povrch mají prázdné buňky. Položka bez
+vazby na původní zakázku tvoří vlastní skupinu.
+
+Pro starší odeslání bez uloženého dokladu a pro pracovní seznam beden je pod
+filtrem **V zinkovně** dostupné **Exportovat seznam beden v zinkovně (CSV)**.
+CSV se sestavuje z aktuálních údajů vybraných beden.
 
 ### 4.5 Mazání bedny
 
@@ -310,8 +334,8 @@ Tryskání:
 Zinkování:
 
 - Změna na `ZINKOVAT`, `POZINKOVÁNO`, `UVOLNĚNO`.
-- Označit `V ZINKOVNĚ` + export DL.
-- Export beden se stavem `V ZINKOVNĚ`.
+- **Odeslat do zinkovny a vystavit dodací list**.
+- **Exportovat seznam beden v zinkovně (CSV)**.
 
 Expedice:
 
@@ -334,7 +358,7 @@ bedny také při těchto operacích:
 
 - návrat z K navezení, Navezeno nebo rozpracovanosti do Přijato,
 - hromadné označení K expedici,
-- označení V zinkovně spojené s exportem dodacího listu,
+- odeslání do zinkovny s vazbou na číslo vydaného dodacího listu,
 - vrácení zakázky z expedice, včetně případného přesunu beden do původní zakázky,
 - přesun mezi skladovými pozicemi šipkami v přehledu K navezení.
 
@@ -342,7 +366,7 @@ Změna a její historie se ukládají společně: při chybě zápisu historie s
 ani samotná změna. Při návratu do Přijato a při přesunu K expedici se současně
 vymaže skladová pozice. Fakturační přepínače se těmito akcemi nemění.
 Při vrácení z expedice má autora a popis také změna nebo odstranění oddělené zakázky.
-Pouhý export již evidovaných beden V zinkovně stav nemění a nový záznam nevytváří.
+Opakovaný tisk dodacího listu a export seznamu beden V zinkovně jsou pouze pro čtení.
 
 Tyto záznamy vznikají pro nově provedené operace. Starší chybějící historii tato
 úprava zpětně nedoplňuje; u starších porovnání nemusí autor a čas odpovídat

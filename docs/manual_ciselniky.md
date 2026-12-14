@@ -131,6 +131,11 @@ Pokud základní cenu nenajde žádný záznam nebo vyhovuje více záznamů, v�
 
 Odběratel určuje příjemce dodávky; zákazník je samostatná vazba. V **Odběratelích** vyplňte název, jedinečný zkrácený název a zkratku, adresu a kontakty. Zkratku lze v administraci zadat při vytvoření, poté je jen pro čtení. Odběratele lze určit u zakázky i kamionu výdej; před tiskem zkontrolujte skutečný cíl dodávky. Oprava adresy se může projevit také při opětovném generování staršího dokladu.
 
+U firem, kterým zadáváte vlastní zinkování, zapněte **Nabízet pro naše zinkování**.
+Stejnou firmu lze použít také jako běžného odběratele při expedici zajišťované
+zákazníkem. Dodací list do zinkovny používá adresu uloženou při odeslání. Viz
+[postup odeslání](manual_bedna.md#44-zinkování-v-zinkovně).
+
 ### Skladové pozice
 
 V **Pozicích** zkontrolujte kapacitu a aktuální obsazenost. Kód je jedinečné písmeno A–Z. Současná administrace jej nabízí pouze pro čtení i ve formuláři přidání; založení nové pozice nebo změnu kódu řešte se správcem jako řízené doplnění číselníku. U existující pozice lze upravit kapacitu. Její snížení samo nepřesune uložené bedny.

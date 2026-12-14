@@ -10,7 +10,7 @@ from django.utils.html import format_html
 from django.contrib.admin.views.main import ChangeList
 from django.contrib.admin.widgets import RelatedFieldWidgetWrapper
 from django.urls import path, reverse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.html import format_html, format_html_join
 from django.template.loader import render_to_string
 from django.db.models import Count, Max
@@ -19,6 +19,7 @@ from django.db.models.deletion import ProtectedError
 from django.http import JsonResponse, HttpResponseRedirect
 from django.utils import timezone
 from django.utils.formats import number_format
+from django.views.decorators.http import require_safe
 from datetime import datetime
 from functools import partial
 
@@ -39,10 +40,11 @@ from .import_strategies import BaseImportStrategy, EURImportStrategy, SPXImportS
 from .models import (
     Zakaznik, Kamion, Zakazka, Bedna, Predpis, Odberatel, TypHlavy, Cena, Pozice, Pletivo, PoziceZakazkaOrder, Rozpracovanost,
     Zarizeni, Sarze, SarzeKrok, SarzeKrokBedna, Notification, PriorityNotificationRecipient,
-    KontrolaBedny, MereniBedny, ZaznamNeshody,
+    KontrolaBedny, MereniBedny, ZaznamNeshody, OdeslaniDoZinkovny,
 )
 from .services.evidence_neshod_service import snapshot_zkousky_pro_zobrazeni
 from .services.kontrolori_prehled_service import RUCNI_ZKONTROLOVANO_REASON
+from .services.zinkovani_service import tisk_dl_zinkovny
 from .actions import (
     expedice_zakazek_action, import_kamionu_action, import_chemickych_mereni_action, tisk_karet_beden_action, tisk_karet_beden_zakazek_action,
     tisk_karet_beden_kamionu_action, tisk_karet_bedny_a_kontroly_kamionu_action, tisk_dodaciho_listu_kamionu_action, vratit_zakazky_z_expedice_action, expedice_zakazek_kamion_action,
@@ -5030,6 +5032,65 @@ class PredpisAdmin(HistoryViewOnlyAdmin):
         self._deactivate_source_predpis_on_saveasnew_copy_ceny_deactivate(request, form.instance)
 
 
+@admin.register(OdeslaniDoZinkovny)
+class OdeslaniDoZinkovnyAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    change_form_template = 'admin/orders/odeslanidozinkovny/change_form.html'
+    list_display = ('cislo_dl', 'datum', 'zinkovna_nazev', 'pocet_beden', 'vytvoril', 'odkaz_na_dl')
+    list_filter = ('datum',)
+    list_select_related = ('vytvoril',)
+    search_fields = ('cislo_dl', 'zinkovna_nazev', '=polozky__cislo_bedny', 'polozky__artikl')
+    fields = ('cislo_dl', 'datum', 'zinkovna_nazev', 'poznamka', 'vytvoril', 'vytvoreno')
+    actions = ('vytisknout_dodaci_list',)
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.has_perm('orders.view_odeslanidozinkovny') or request.user.has_perm('orders.change_bedna')
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(_pocet_beden=Count('polozky', distinct=True))
+
+    def get_urls(self):
+        return [
+            path('<int:pk>/dodaci-list/', self.admin_site.admin_view(require_safe(self.tisk_dl_view)),
+                 name='orders_odeslanidozinkovny_tisk_dl'),
+        ] + super().get_urls()
+
+    def render_change_form(self, request, context, add=False, change=False, form_url='', obj=None):
+        if obj is not None:
+            context['polozky'] = obj.polozky.all()
+        return super().render_change_form(request, context, add, change, form_url, obj)
+
+    @admin.display(description='Beden', ordering='_pocet_beden')
+    def pocet_beden(self, obj):
+        return obj._pocet_beden
+
+    @admin.display(description='Dodací list')
+    def odkaz_na_dl(self, obj):
+        url = reverse('admin:orders_odeslanidozinkovny_tisk_dl', args=[obj.pk])
+        return format_html('<a href="{}">Vytisknout PDF</a>', url)
+
+    @admin.action(description='Vytisknout dodací list', permissions=('view',))
+    def vytisknout_dodaci_list(self, request, queryset):
+        ids = list(queryset.values_list('pk', flat=True)[:2])
+        if len(ids) != 1:
+            self.message_user(request, 'Pro tisk dodacího listu vyberte právě jedno odeslání.', level=messages.ERROR)
+            return None
+        return redirect('admin:orders_odeslanidozinkovny_tisk_dl', ids[0])
+
+    def tisk_dl_view(self, request, pk):
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        odeslani = get_object_or_404(OdeslaniDoZinkovny, pk=pk)
+        try:
+            return tisk_dl_zinkovny(odeslani)
+        except Exception:
+            logger.exception('Nepodařilo se vytvořit PDF pro odeslání do zinkovny %s.', odeslani.cislo_dl)
+            self.message_user(
+                request, 'PDF se nepodařilo vytvořit. Odeslání je uložené a dodací list můžete vytisknout znovu.',
+                level=messages.ERROR,
+            )
+            return redirect('admin:orders_odeslanidozinkovny_change', pk)
+
+
 @admin.register(Odberatel)
 class OdberatelAdmin(HistoryViewOnlyAdmin):
     """
@@ -5044,17 +5105,18 @@ class OdberatelAdmin(HistoryViewOnlyAdmin):
             'fields': ('kontaktni_osoba', 'telefon', 'email',)
         }),
         ('Doplňující parametry', {
-            'fields': ('zkraceny_nazev', 'zkratka',)
+            'fields': ('zkraceny_nazev', 'zkratka', 'nabizet_pro_zinkovani')
         })
     ]
     readonly_fields = ('zkratka',)
 
-    list_display = ('nazev', 'zkraceny_nazev', 'zkratka', 'adresa', 'mesto', 'psc', 'stat', 'zkratka_statu', 'kontaktni_osoba', 'telefon', 'email',)
+    list_display = ('nazev', 'zkraceny_nazev', 'zkratka', 'adresa', 'mesto', 'psc', 'stat', 'zkratka_statu', 'kontaktni_osoba', 'telefon', 'email', 'nabizet_pro_zinkovani')
     list_display_links = ('nazev',)
+    list_filter = ('nabizet_pro_zinkovani',)
     ordering = ['nazev']
     list_per_page = 25
 
-    history_list_display = ['nazev', 'zkraceny_nazev', 'zkratka', 'adresa', 'mesto', 'psc', 'stat', 'zkratka_statu', 'kontaktni_osoba', 'telefon', 'email']
+    history_list_display = ['nazev', 'zkraceny_nazev', 'zkratka', 'adresa', 'mesto', 'psc', 'stat', 'zkratka_statu', 'kontaktni_osoba', 'telefon', 'email', 'nabizet_pro_zinkovani']
     history_search_fields = ['nazev']
     history_list_per_page = 20    
 

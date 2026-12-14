@@ -186,6 +186,10 @@ class Odberatel(models.Model):
     kontaktni_osoba = models.CharField(max_length=50, blank=True, null=True, verbose_name='Kontaktní osoba')
     telefon = models.CharField(max_length=50, blank=True, null=True, verbose_name='Telefon')
     email = models.EmailField(max_length=100, blank=True, null=True, verbose_name='E-mail')
+    nabizet_pro_zinkovani = models.BooleanField(
+        default=False, verbose_name='Nabízet pro naše zinkování',
+        help_text='Nabídne odběratele při odesílání zakázky do zinkovny, které zajišťujeme my.',
+    )
     history = HistoricalRecords()
 
     class Meta:
@@ -1631,7 +1635,7 @@ class Bedna(models.Model):
         - Pokud je stav_bedny K_EXPEDICI nebo EXPEDOVANO, nabídne pouze aktuální stav (zinkování už nejde měnit).
         - Pokud je zinkovat nezadáno, nabídne nezadáno, nezinkovat, zinkovat.
         - Pokud je zinkovat nezinkovat, nabídne nezadáno, zinkovat a nezinkovat.
-        - Pokud je zinkovat zinkovat, nabídne nezadáno, nezinkovat, zinkovat a v zinkovně.
+        - Pokud je zinkovat zinkovat, nabídne nezadáno, nezinkovat a zinkovat. K odeslání slouží akce s dodacím listem.
         - Pokud je zinkovat v zinkovně, nabídne zinkovat, v zinkovně, pozinkováno a uvolněno.
         - Pokud je zinkovat pozinkováno, nabídne v zinkovně, pozinkováno a uvolněno.
         - Pokud je zinkovat uvolněno, nabídne pozinkováno a uvolněno.
@@ -1658,7 +1662,6 @@ class Bedna(models.Model):
                 ZinkovaniChoice.NEZADANO,
                 ZinkovaniChoice.NEZINKOVAT,
                 ZinkovaniChoice.ZINKOVAT,
-                ZinkovaniChoice.V_ZINKOVNE,
             )]
         if curr == ZinkovaniChoice.V_ZINKOVNE:
             return [choice for choice in ZinkovaniChoice.choices if choice[0] in (
@@ -1735,6 +1738,59 @@ class Bedna(models.Model):
                 [self],
             )
         return super().delete(using=using, keep_parents=keep_parents)
+
+class OdeslaniDoZinkovny(models.Model):
+    """Záznam jednoho odeslání s údaji použitými na dodacím listu."""
+
+    cislo_dl = models.CharField(max_length=32, unique=True, null=True, editable=False, verbose_name='Číslo DL')
+    datum = models.DateField(verbose_name='Datum odeslání')
+    odberatel = models.ForeignKey(Odberatel, on_delete=models.SET_NULL, null=True, verbose_name='Odběratel')
+    zinkovna_nazev = models.CharField(max_length=100, verbose_name='Zinkovna')
+    zinkovna = models.JSONField(verbose_name='Adresa a kontakty zinkovny')
+    odesilatel = models.JSONField(verbose_name='Údaje odesílatele')
+    poznamka = models.TextField(blank=True, verbose_name='Poznámka do DL')
+    vytvoreno = models.DateTimeField(auto_now_add=True, verbose_name='Vytvořeno')
+    vytvoril = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, verbose_name='Vytvořil')
+
+    class Meta:
+        verbose_name = 'Odeslání do zinkovny'
+        verbose_name_plural = 'Odeslání do zinkovny'
+        ordering = ('-datum', '-pk')
+
+    def __str__(self):
+        return self.cislo_dl or self.zinkovna_nazev
+
+
+class PolozkaOdeslaniDoZinkovny(models.Model):
+    """Údaje bedny při odeslání, včetně vazeb pro následné doklady."""
+
+    odeslani = models.ForeignKey(OdeslaniDoZinkovny, on_delete=models.CASCADE, related_name='polozky')
+    bedna = models.ForeignKey(Bedna, on_delete=models.SET_NULL, null=True, related_name='odeslani_do_zinkovny')
+    zakazka = models.ForeignKey(Zakazka, on_delete=models.SET_NULL, null=True)
+    zakaznik = models.ForeignKey(Zakaznik, on_delete=models.SET_NULL, null=True)
+    cislo_bedny = models.PositiveIntegerField(verbose_name='Číslo bedny')
+    behalter_nr = models.CharField(max_length=20, blank=True, verbose_name='Č. b. zák.')
+    vyrobni_zakazka = models.CharField(max_length=20, blank=True, verbose_name='FA / Bestell-Nr.')
+    artikl = models.CharField(max_length=50, verbose_name='Artikl')
+    popis = models.CharField(max_length=100, verbose_name='Popis')
+    prumer = models.DecimalField(max_digits=4, decimal_places=1, verbose_name='Průměr (mm)')
+    delka = models.DecimalField(max_digits=6, decimal_places=1, verbose_name='Délka (mm)')
+    hmotnost = models.DecimalField(max_digits=5, decimal_places=1, null=True, verbose_name='Netto kg')
+    mnozstvi = models.PositiveIntegerField(null=True, verbose_name='Množství (ks)')
+    vrstva = models.CharField(max_length=20, blank=True, verbose_name='Vrstva')
+    povrch = models.CharField(max_length=20, blank=True, verbose_name='Povrch')
+
+    class Meta:
+        verbose_name = 'Položka odeslání do zinkovny'
+        verbose_name_plural = 'Položky odeslání do zinkovny'
+        ordering = ('pk',)
+        constraints = [
+            models.UniqueConstraint(fields=('odeslani', 'cislo_bedny'), name='uniq_bedna_v_odeslani_do_zinkovny'),
+        ]
+
+    def __str__(self):
+        return str(self.cislo_bedny)
+
 
 class KontrolaBedny(models.Model):
     """Společné výsledky výstupní kontroly a rozhodnutí o uvolnění bedny."""

@@ -139,17 +139,18 @@ Připravenost neodvozujte jen z barvy řádku nebo indikátoru **Komplet**. Komp
 
 Od **K expedici** jsou kontrola a měření pouze pro čtení. Pro opravu vraťte bednu na Zkontrolováno; u Expedováno nejprve vraťte celou zakázku z expedice. Oprávnění správce ani právo upravovat expedované bedny tento zákaz zápisu měření neruší. Viz [opravy](manual_mimoradne_situace.md#7-oprava-po-expedici-nebo-špatný-kamion-výdej).
 
-Zinkování **V zinkovně** lze zadat pouze u bedny Zkontrolováno. Akce pro odeslání
-do zinkovny s exportem DL navíc vyžaduje stav Zinkovat, nepozastavené bedny,
+Zinkování **V zinkovně** lze zadat pouze u bedny Zkontrolováno. Pro přechod ze
+stavu **Zinkovat** použijte **Odeslat do zinkovny a vystavit dodací list**. Akce
+navíc vyžaduje nepozastavené bedny,
 uložené rozhodnutí kontroly a žádné nepotvrzené změny měření. Přípustné je
 Uvolněno nebo Uvolněno QS s odchylkou. Neshoda je přípustná u atypické bedny
 s libovolnými důvody i bez důvodu (například pro přezinkování); u běžné bedny
 jen tehdy, je-li jediným důvodem Křivost. Bez kontroly nebo s nerozhodnutým
 uvolněním odeslání neprojde ani u atypické bedny. Rozhodnutí a důvody se
 odesláním nemění; Neshoda dál blokuje K expedici a expedici zákazníkovi.
-Vše ověřuje pod zámkem pro celý výběr. Samostatný opakovaný export dokladu
-již odeslaných beden stav nemění. Jednotlivé fáze zinkování evidujte podle
-skutečnosti; dokončení kontroly zinkování samo nemění.
+Vše ověřuje pod zámkem pro celý výběr. Uložený dodací list lze vytisknout
+z přehledu **Odeslání do zinkovny** i po návratu beden. Jednotlivé fáze zinkování
+evidujte podle skutečnosti. Dokončení kontroly samo zinkování nemění.
 
 ## 7. Stav šarže a ukončení kroků
 

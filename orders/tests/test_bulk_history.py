@@ -1,13 +1,13 @@
+from datetime import date
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
-from django.http import HttpResponse
 from django_htmx.middleware import HtmxMiddleware
 
 from orders import actions
 from orders.choices import StavBednyChoice, ZinkovaniChoice, STAV_BEDNY_ROZPRACOVANOST
-from orders.models import Bedna, KontrolaBedny, Pozice, PoziceZakazkaOrder, Zakazka
+from orders.models import Bedna, KontrolaBedny, OdeslaniDoZinkovny, Pozice, PoziceZakazkaOrder, Zakazka
 from orders.services.history_service import update_queryset_with_history
 from orders.tests.tests_actions import ActionsBase, DummyAdmin
 from orders.views import dashboard_bedny_k_navezeni_view
@@ -114,12 +114,25 @@ class BulkActionHistoryTests(BulkHistoryAssertions, ActionsBase):
             KontrolaBedny.objects.create(bedna=bedna, cistota='OK', ulozeni='OK', uvolneni='UV')
         before = self.history_before(bedny)
         queryset = Bedna.objects.filter(pk__in=before, zinkovat=ZinkovaniChoice.ZINKOVAT)
-        with patch('orders.actions.utilita_export_beden_zinkovani_csv', return_value=HttpResponse()) as export:
-            actions.odeslat_na_zinkovani_action(DummyAdmin(), self.get_request('post'), queryset)
-        self.assertEqual(set(export.call_args.args[0].values_list('pk', flat=True)), set(before))
+        self.odberatel.nabizet_pro_zinkovani = True
+        self.odberatel.save(update_fields=['nabizet_pro_zinkovani'])
+        data = {
+            'apply': '1', '_selected_action': list(before),
+            'zinkovna': self.odberatel.pk, 'datum': date.today().isoformat(),
+        }
+        with patch('orders.services.zinkovani_service.update_queryset_with_history', side_effect=IntegrityError):
+            with self.assertRaises(IntegrityError):
+                actions.odeslat_na_zinkovani_action(DummyAdmin(), self.get_request('post', data), queryset)
+        self.assertFalse(OdeslaniDoZinkovny.objects.exists())
+        self.assertEqual(self.history_before(bedny), before)
+        self.assertEqual(queryset.count(), len(bedny))
+
+        actions.odeslat_na_zinkovani_action(DummyAdmin(), self.get_request('post', data), queryset)
+        odeslani = OdeslaniDoZinkovny.objects.get()
+        self.assertEqual(set(odeslani.polozky.values_list('bedna_id', flat=True)), set(before))
         self.assert_audited_change(
             before, {'zinkovat': ZinkovaniChoice.V_ZINKOVNE},
-            'Odeslání do zinkovny a export dodacího listu.',
+            f'Odeslání do zinkovny, DL {odeslani.cislo_dl}.',
         )
 
     def prepare_shipped_order(self):

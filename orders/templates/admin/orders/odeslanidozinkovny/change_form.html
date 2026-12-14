@@ -1,0 +1,39 @@
+{% extends "admin/change_form.html" %}
+
+{% block object-tools-items %}
+  <li><a href="{% url 'admin:orders_odeslanidozinkovny_tisk_dl' original.pk %}">Vytisknout dodací list</a></li>
+{% endblock %}
+
+{% block after_field_sets %}
+  <section class="module" style="overflow-x: auto">
+    <h2>Adresa zinkovny při odeslání</h2>
+    <div class="form-row">
+      {% with zinkovna=original.zinkovna %}
+        <p>{{ original.zinkovna_nazev }}<br>
+          {% if zinkovna.adresa %}{{ zinkovna.adresa }}<br>{% endif %}
+          {{ zinkovna.psc }} {{ zinkovna.mesto }} {{ zinkovna.stat|default:zinkovna.zkratka_statu }}</p>
+      {% endwith %}
+    </div>
+    <table>
+      <caption>Odeslané bedny ({{ polozky|length }})</caption>
+      <thead>
+        <tr>
+          <th>Číslo bedny</th><th>Č. b. zák.</th><th>FA / Bestell</th><th>Artikl</th><th>Popis</th>
+          <th>Rozměr (mm)</th><th>Netto kg</th><th>Počet ks</th><th>Vrstva</th><th>Povrch</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for polozka in polozky %}
+          <tr>
+            <th scope="row">{{ polozka.cislo_bedny }}</th>
+            <td>{{ polozka.behalter_nr }}</td><td>{{ polozka.vyrobni_zakazka }}</td>
+            <td>{{ polozka.artikl }}</td><td>{{ polozka.popis }}</td>
+            <td>{{ polozka.prumer|floatformat:"-1" }} × {{ polozka.delka|floatformat:"-1" }}</td>
+            <td>{{ polozka.hmotnost|default_if_none:"—" }}</td><td>{{ polozka.mnozstvi|default_if_none:"—" }}</td>
+            <td>{{ polozka.vrstva }}</td><td>{{ polozka.povrch }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}

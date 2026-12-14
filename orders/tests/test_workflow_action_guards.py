@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
+from datetime import date
 from threading import Event
 from unittest.mock import patch
 
@@ -11,7 +12,7 @@ from django.test import RequestFactory, TransactionTestCase, skipUnlessDBFeature
 from orders import actions
 from orders.admin import BednaAdmin
 from orders.choices import StavBednyChoice, TypZkouskyChoice, ZinkovaniChoice
-from orders.models import Bedna, Kamion, KontrolaBedny, MereniBedny, Pozice, PoziceZakazkaOrder, Zakazka
+from orders.models import Bedna, Kamion, KontrolaBedny, MereniBedny, OdeslaniDoZinkovny, Pozice, PoziceZakazkaOrder, Zakazka
 from orders.services.exceptions import ServiceValidationError
 from orders.services.expedice_service import (
     expedice_beden_do_existujiciho_kamionu, expedice_beden_do_noveho_kamionu,
@@ -21,6 +22,10 @@ from orders.tests.tests_actions import ActionsBase
 
 
 class ZincDispatchGuardTests(ActionsBase):
+    def setUp(self):
+        self.odberatel.nabizet_pro_zinkovani = True
+        self.odberatel.save(update_fields=['nabizet_pro_zinkovani'])
+
     def make_crate(self, release='UV', *, pending=False, atypical=False, reasons=None):
         crate = self._create_bedna_in_state(StavBednyChoice.ZKONTROLOVANO, zinkovat=ZinkovaniChoice.ZINKOVAT)
         if atypical:
@@ -37,7 +42,10 @@ class ZincDispatchGuardTests(ActionsBase):
         return crate
 
     def dispatch(self, crates):
-        request = self.get_request('post')
+        request = self.get_request('post', {
+            'apply': '1', '_selected_action': [crate.pk for crate in crates],
+            'zinkovna': self.odberatel.pk, 'datum': date.today().isoformat(),
+        })
         result = actions.odeslat_na_zinkovani_action(
             BednaAdmin(Bedna, self.site), request,
             Bedna.objects.filter(pk__in=[crate.pk for crate in crates]),
@@ -47,10 +55,9 @@ class ZincDispatchGuardTests(ActionsBase):
     def assert_rejected(self, crates, message):
         counts = {crate.pk: crate.history.count() for crate in crates}
         expected = {crate.pk: crate.zinkovat for crate in crates}
-        with patch('orders.actions.utilita_export_beden_zinkovani_csv') as export:
-            result, feedback = self.dispatch(crates)
+        result, feedback = self.dispatch(crates)
         self.assertIsNone(result)
-        export.assert_not_called()
+        self.assertFalse(OdeslaniDoZinkovny.objects.exists())
         self.assertTrue(any(message in text for text in feedback), feedback)
         for crate in crates:
             crate.refresh_from_db()
@@ -62,10 +69,10 @@ class ZincDispatchGuardTests(ActionsBase):
         controls = KontrolaBedny.objects.filter(bedna__in=crates).order_by('pk')
         before = list(controls.values())
         control_history_counts = {control.pk: control.history.count() for control in controls}
-        with patch('orders.actions.utilita_export_beden_zinkovani_csv', return_value=HttpResponse()) as export:
-            result, _ = self.dispatch(crates)
-        self.assertIsInstance(result, HttpResponse)
-        self.assertEqual(set(export.call_args.args[0].values_list('pk', flat=True)), {crate.pk for crate in crates})
+        result, _ = self.dispatch(crates)
+        self.assertEqual(result.status_code, 302)
+        odeslani = OdeslaniDoZinkovny.objects.get()
+        self.assertEqual(set(odeslani.polozky.values_list('bedna_id', flat=True)), {crate.pk for crate in crates})
         self.assertEqual(list(controls.values()), before)
         for control in controls:
             self.assertEqual(control.history.count(), control_history_counts[control.pk])
@@ -74,7 +81,7 @@ class ZincDispatchGuardTests(ActionsBase):
             self.assertEqual(crate.zinkovat, ZinkovaniChoice.V_ZINKOVNE)
             self.assertEqual(crate.history.count(), counts[crate.pk] + 1)
             self.assertEqual(crate.history.first().history_user_id, self.user.pk)
-            self.assertEqual(crate.history.first().history_change_reason, 'Odeslání do zinkovny a export dodacího listu.')
+            self.assertEqual(crate.history.first().history_change_reason, f'Odeslání do zinkovny, DL {odeslani.cislo_dl}.')
 
     def test_both_release_decisions_allow_dispatch_with_history(self):
         self.assert_dispatched([self.make_crate(release) for release in ('UV', 'UO')])
@@ -173,13 +180,12 @@ class ZincDispatchGuardTests(ActionsBase):
         )
         self.zakaznik.max_krivych_vrutu = 0
         self.zakaznik.save()
-        with patch('orders.actions.utilita_export_beden_zinkovani_csv', return_value=HttpResponse()):
-            result, _ = self.dispatch([crate])
-        self.assertIsInstance(result, HttpResponse)
+        result, _ = self.dispatch([crate])
+        self.assertEqual(result.status_code, 302)
         crate.refresh_from_db()
         self.assertEqual(crate.zinkovat, ZinkovaniChoice.V_ZINKOVNE)
 
-    def test_reprinting_existing_zinc_delivery_note_does_not_require_new_release(self):
+    def test_exporting_legacy_zinc_csv_does_not_require_new_release(self):
         crate = self.make_crate('NE', pending=True)
         crate.zinkovat = ZinkovaniChoice.V_ZINKOVNE
         crate.save()
@@ -387,18 +393,22 @@ class WorkflowGuardConcurrencyTests(TransactionTestCase):
 
     def test_zinc_dispatch_waits_and_rejects_new_nonconformity(self):
         Bedna.objects.filter(pk=self.bedna.pk).update(stav_bedny='ZK', zinkovat='KZ')
+        self.odberatel.nabizet_pro_zinkovani = True
+        self.odberatel.save(update_fields=['nabizet_pro_zinkovani'])
         def change(crate):
             KontrolaBedny.objects.create(bedna=crate, cistota='OK', ulozeni='OK', uvolneni='NE')
         def operation():
-            with patch('orders.actions.utilita_export_beden_zinkovani_csv') as export:
-                request = self.request()
-                actions.odeslat_na_zinkovani_action(self.admin, request, Bedna.objects.filter(pk=self.bedna.pk))
-                self.assertFalse(export.called)
-                return [str(item) for item in request._messages]
+            request = self.request({
+                'apply': '1', '_selected_action': [self.bedna.pk],
+                'zinkovna': self.odberatel.pk, 'datum': date.today().isoformat(),
+            })
+            actions.odeslat_na_zinkovani_action(self.admin, request, Bedna.objects.filter(pk=self.bedna.pk))
+            return [str(item) for item in request._messages]
         feedback = self.after_concurrent_change(change, operation)
         self.assertTrue(any('Uvolněno' in text for text in feedback))
         self.bedna.refresh_from_db()
         self.assertEqual(self.bedna.zinkovat, ZinkovaniChoice.ZINKOVAT)
+        self.assertFalse(OdeslaniDoZinkovny.objects.exists())
 
     def test_loading_confirmation_waits_and_rejects_new_pause(self):
         def change(crate):

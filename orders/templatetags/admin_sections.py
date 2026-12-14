@@ -14,7 +14,7 @@ ORDERS_ADMIN_SECTIONS = (
     {
         'key': 'logistika',
         'title': 'Logistika',
-        'models': ('bedna', 'zakazka', 'kamion', 'historicalbedna'),
+        'models': ('bedna', 'zakazka', 'kamion', 'odeslanidozinkovny', 'historicalbedna'),
     },
     {
         'key': 'vyroba',
