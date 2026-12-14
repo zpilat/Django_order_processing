@@ -11,6 +11,8 @@ from django.utils.html import format_html
 import csv
 import re
 from collections import Counter
+from itertools import groupby
+from operator import attrgetter
 
 from .choices import (
     StavBednyChoice,
@@ -20,8 +22,8 @@ from .choices import (
     TypZarizeniChoice,
     BARVA_SKUPINY_TZ,
 )
-from django.db.models import Case, F, IntegerField, When, Value, Q
-from .models import Zakazka, Bedna
+from django.db.models import Case, F, IntegerField, Prefetch, When, Value, Q
+from .models import Zakazka, Bedna, SarzeKrok, SarzeKrokBedna
 
 import pandas as pd
 
@@ -78,6 +80,31 @@ def prirad_barvy_polozkam_pater(items):
         item.barva_patra = barvy_patra[klic_bedny]
 
     return items
+
+
+def pohyb_bedny_v_sarzich(bedna, *razeni_kroku):
+    sarze_ids = SarzeKrokBedna.objects.filter(bedna=bedna).order_by().values('krok__sarze_id')
+    polozky_pater = SarzeKrokBedna.objects.select_related('bedna__zakazka').order_by('-patro', 'pk')
+    kroky = (
+        SarzeKrok.objects.filter(sarze_id__in=sarze_ids)
+        .select_related('sarze', 'zarizeni')
+        .prefetch_related(Prefetch('krok_bedny', queryset=polozky_pater, to_attr='polozky_pater'))
+        .order_by(*razeni_kroku)
+    )
+    pohyb = {}
+    for krok in kroky:
+        sarze_group = pohyb.setdefault(krok.sarze_id, {'sarze': krok.sarze, 'kroky': []})
+        polozky = prirad_barvy_polozkam_pater(krok.polozky_pater)
+        sarze_group['kroky'].append({
+            'krok': krok,
+            'patra': [
+                {'patro': patro, 'polozky': list(polozky_patra)}
+                for patro, polozky_patra in groupby(polozky, attrgetter('patro'))
+            ],
+            'obsahuje_bednu': any(polozka.bedna_id == bedna.pk for polozka in polozky),
+        })
+
+    return nastav_porovnani_kroku_s_nakladanim(list(pohyb.values()))
 
 
 def nastav_porovnani_kroku_s_nakladanim(sarze_groups):

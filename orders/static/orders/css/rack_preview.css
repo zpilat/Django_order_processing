@@ -71,7 +71,18 @@
 }
 
 .bedna-admin-pohyb-sarze {
-    margin-bottom: .75rem;
+    margin-bottom: 1.125rem;
+    padding: .75rem;
+    border: 1px solid var(--hairline-color, #ddd);
+    border-radius: 4px;
+}
+
+.bedna-admin-pohyb-kroky {
+    margin-top: .75rem;
+}
+
+.bedna-admin-pohyb-kroky > summary {
+    cursor: pointer;
 }
 
 .bedna-admin-pohyb-muted {
@@ -83,7 +94,7 @@
 }
 
 .bedna-admin-pohyb-nakladani {
-    margin: .75rem 0 1rem 1rem;
+    margin-top: .75rem;
     padding: .75rem;
     border: 1px solid var(--hairline-color, #ddd);
     border-radius: 4px;

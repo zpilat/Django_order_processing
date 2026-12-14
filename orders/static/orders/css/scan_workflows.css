@@ -227,7 +227,7 @@
 }
 
 .movement-loading-layout {
-    margin-bottom: 1.75rem;
+    margin: .75rem 1rem;
     padding: .75rem;
     border: var(--bs-border-width) var(--bs-border-style) var(--bs-border-color);
     border-radius: var(--bs-border-radius);

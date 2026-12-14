@@ -1587,6 +1587,10 @@ class BednaAdminTests(AdminBase):
         SarzeKrokBedna.objects.create(krok=krok_1, bedna=self.bedna, patro=2, procent_z_patra=30)
         SarzeKrokBedna.objects.create(krok=krok_1, bedna=other_bedna, patro=2, procent_z_patra=70)
         SarzeKrokBedna.objects.create(krok=krok_2, bedna=self.bedna, patro=2, procent_z_patra=100)
+        SarzeKrok.objects.create(
+            sarze=sarze, zarizeni=dalsi_zarizeni,
+            zacatek=time(10, 0), konec=time(11, 0), operator='Novak',
+        )
 
         fieldsets = self.admin.get_fieldsets(self.get_request(), self.bedna)
         html = str(self.admin.get_pohyb_v_sarzich(self.bedna))
@@ -1595,9 +1599,15 @@ class BednaAdminTests(AdminBase):
         self.assertIn('Pohyb v šaržích', sections)
         self.assertIn('get_pohyb_v_sarzich', sections['Pohyb v šaržích']['fields'])
         self.assertIn(str(sarze), html)
-        self.assertIn('2 kroků', html)
-        self.assertIn('(1)', html)
-        self.assertIn('(2)', html)
+        karta, kroky = html.split('<details class="bedna-admin-pohyb-kroky">', 1)
+        self.assertIn('Rozložení roštu při nakládání', karta)
+        self.assertNotIn('class="rack-preview"', kroky)
+        self.assertNotIn('class="bedna-admin-pohyb-krok"', karta)
+        self.assertIn('Kroky šarže (3)', kroky)
+        self.assertIn('(1) Nakládání', kroky)
+        self.assertIn('(2) Popouštění', kroky)
+        self.assertIn('(3) Popouštění', kroky)
+        self.assertIn('Krok nemá uložené položky.', kroky)
         self.assertIn('Patro 1', html)
         self.assertIn('Patro 2', html)
         self.assertLess(html.index('Patro 2'), html.index('Patro 1'))

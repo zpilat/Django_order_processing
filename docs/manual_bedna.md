@@ -30,6 +30,8 @@ Při **Stav bedny = Zkontrolováno** je za filtrem Uvolnění dostupný dynamick
 
 ## 3. Co znamenají hlavní pole bedny
 
+V části **Pohyb v šaržích** je u každé šarže hned vidět celé uložené rozložení roštu z prvního nakládání. Sledovaná bedna je v něm zvýrazněná ve všech patrech, ve kterých byla evidovaná. Pod roštem otevřete **Kroky šarže** pro přehled všech zaznamenaných kroků, včetně kroků před přidáním bedny do šarže i po jejím odebrání.
+
 - `cislo_bedny`: interní číslo bedny, generuje se automaticky.
 - `hmotnost`: netto kg.
 - `tara`: tára kg.
@@ -411,6 +413,8 @@ Dokončení kontroly a nastavení Zkontrolováno v adminu vyžaduje u každé be
 2. Načtěte kód z karty bedny, případně zadejte interní číslo ručně.
 3. V detailu ověřte bednu a zvolte dostupnou operaci: navezení, označení jako zakalené, kontrolu nebo pohyb bedny.
 4. Pro kontrolu přejděte do formuláře měření a uvolnění podle [samostatného návodu](manual_kontrola_beden.md).
+
+V přehledu **Pohyby bedny v šaržích** je celé rozložení roštu při nakládání se zvýrazněnou bednou vidět přímo pod hlavičkou šarže. Klepnutím na hlavičku zobrazíte zaznamenané kroky šarže a případné změny obsahu roštu.
 
 Navezení přes sken je dostupné s `orders.mark_bedna_navezeno` nebo `orders.change_bedna` pro nepozastavené bedny ve stavech Přijato a K navezení. Označení jako zakalené vyžaduje `orders.scan_mark_bedna_zakaleno` a stav Navezeno nebo Ve zpracování. Další podmínky a povinné údaje kontroluje navazující formulář.
 

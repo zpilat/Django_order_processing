@@ -38,7 +38,7 @@ from .utils import (
     format_skupina_TZ,
     build_fake_skupina_TZ_annotation,
     prirad_barvy_polozkam_pater,
-    nastav_porovnani_kroku_s_nakladanim,
+    pohyb_bedny_v_sarzich,
 )
 from .models import (
     Bedna, Zakazka, Kamion, Zakaznik, TypHlavy, Predpis, Odberatel, Cena, Pozice, PoziceZakazkaOrder,
@@ -1403,58 +1403,7 @@ def bedna_scan_pohyb_view(request, cislo_bedny: int):
         ),
         cislo_bedny=cislo_bedny,
     )
-    krok_ids = list(
-        SarzeKrokBedna.objects
-        .filter(bedna=bedna)
-        .values_list('krok_id', flat=True)
-        .distinct()
-    )
-    pohyb = []
-    pohyb_by_sarze = {}
-    pohyb_by_krok = {}
-    polozky = (
-        SarzeKrokBedna.objects
-        .filter(krok_id__in=krok_ids)
-        .select_related('krok', 'krok__sarze', 'krok__zarizeni', 'bedna', 'bedna__zakazka')
-        .order_by('krok__datum', 'krok__zacatek', 'krok__sarze__cislo_sarze', 'krok__poradi', '-patro', 'pk')
-    )
-    for polozka in polozky:
-        krok_group = pohyb_by_krok.get(polozka.krok_id)
-        if krok_group is None:
-            sarze_group = pohyb_by_sarze.get(polozka.krok.sarze_id)
-            if sarze_group is None:
-                sarze_group = {
-                    'sarze': polozka.krok.sarze,
-                    'kroky': [],
-                }
-                pohyb_by_sarze[polozka.krok.sarze_id] = sarze_group
-                pohyb.append(sarze_group)
-
-            krok_group = {
-                'krok': polozka.krok,
-                'patra': [],
-                'patra_by_number': {},
-            }
-            pohyb_by_krok[polozka.krok_id] = krok_group
-            sarze_group['kroky'].append(krok_group)
-
-        patro_group = krok_group['patra_by_number'].get(polozka.patro)
-        if patro_group is None:
-            patro_group = {
-                'patro': polozka.patro,
-                'polozky': [],
-            }
-            krok_group['patra_by_number'][polozka.patro] = patro_group
-            krok_group['patra'].append(patro_group)
-
-        patro_group['polozky'].append(polozka)
-
-    for sarze_group in pohyb:
-        for krok_group in sarze_group['kroky']:
-            for patro_group in krok_group['patra']:
-                prirad_barvy_polozkam_pater(patro_group['polozky'])
-            krok_group.pop('patra_by_number', None)
-    nastav_porovnani_kroku_s_nakladanim(pohyb)
+    pohyb = pohyb_bedny_v_sarzich(bedna, 'datum', 'zacatek', 'sarze__cislo_sarze', 'poradi')
 
     return render(
         request,

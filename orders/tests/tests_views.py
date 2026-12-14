@@ -841,6 +841,11 @@ class BednaScanViewTests(ViewsTestBase):
 			patro=1,
 			procent_z_patra=100,
 		)
+		krok_3 = SarzeKrok.objects.create(
+			sarze=sarze, zarizeni=dalsi_zarizeni,
+			zacatek=time(10, 0), konec=time(11, 0), operator="Novak",
+		)
+		SarzeKrokBedna.objects.create(krok=krok_3, bedna=other_bedna, patro=1, procent_z_patra=100)
 
 		response = self.client.get(reverse("bedna_scan_pohyb", args=[self.b_eur_pr.cislo_bedny]))
 
@@ -854,13 +859,19 @@ class BednaScanViewTests(ViewsTestBase):
 		self.assertContains(response, 'class="collapse"', html=False)
 		self.assertContains(response, 'class="movement-step pb-3 border-bottom"', html=False)
 		self.assertNotContains(response, 'gap-2 pb-2 border-bottom', html=False)
+		karta, kroky = response.content.decode().split('<div class="collapse" id="movement-body-1">', 1)
+		self.assertIn("Rozložení roštu při nakládání", karta)
+		self.assertNotIn('class="rack-preview"', kroky)
+		self.assertNotIn('<section class="movement-step', karta)
+		self.assertIn("Bedna v tomto kroku není evidovaná.", kroky)
 		first_step_html = response.content.decode().split('<section class="movement-step', 1)[1].split('</section>', 1)[0]
 		self.assertIn("Alarm", first_step_html)
 		self.assertIn("Poznámka kroku", first_step_html)
 		self.assertContains(response, str(sarze))
-		self.assertContains(response, "2 kroků")
+		self.assertContains(response, "3 kroků")
 		self.assertContains(response, "(krok 1)")
 		self.assertContains(response, "(krok 2)")
+		self.assertContains(response, "(krok 3)")
 		self.assertContains(response, str(self.b_eur_pr.cislo_bedny))
 		self.assertContains(response, str(self.b_abc_ex.cislo_bedny))
 		self.assertContains(response, str(other_bedna.cislo_bedny))
@@ -882,8 +893,8 @@ class BednaScanViewTests(ViewsTestBase):
 		self.assertContains(response, "Rozložení roštu při nakládání", count=1)
 		self.assertContains(response, 'class="rack-preview"', count=2, html=False)
 		self.assertContains(response, "rack-segment-current", count=2)
-		self.assertContains(response, "Obsah kroku se liší od nakládání", count=1)
-		self.assertContains(response, 'class="bedna-list"', count=1, html=False)
+		self.assertContains(response, "Obsah kroku se liší od nakládání", count=2)
+		self.assertContains(response, 'class="bedna-list"', count=2, html=False)
 		self.assertContains(response, "bedna-item-current", count=1)
 		self.assertContains(response, "width: 40%;", html=False)
 		self.assertContains(response, "width: 60%;", html=False)

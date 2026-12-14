@@ -55,19 +55,22 @@
                             </div>
                         </div>
                     </button>
+                    {% if sarze_item.nakladani_patra %}
+                        <section class="movement-loading-layout">
+                            <div class="fw-bold mb-2">Rozložení roštu při nakládání</div>
+                            {% if not sarze_item.krok_nakladani.obsahuje_bednu %}
+                                <p class="movement-label mb-2">Bedna při nakládání nebyla evidovaná.</p>
+                            {% endif %}
+                            {% for patro in sarze_item.nakladani_patra %}
+                                <div class="movement-floor">
+                                    <div class="movement-label">Patro {{ patro.patro }}</div>
+                                    {% include "orders/includes/patro_rack.html" with polozky=patro.polozky patro=patro.patro highlighted_bedna_id=bedna.id only %}
+                                </div>
+                            {% endfor %}
+                        </section>
+                    {% endif %}
                     <div class="collapse" id="movement-body-{{ forloop.counter }}">
                         <div class="movement-body">
-                            {% if sarze_item.krok_nakladani %}
-                                <section class="movement-loading-layout">
-                                    <div class="fw-bold mb-2">Rozložení roštu při nakládání</div>
-                                    {% for patro in sarze_item.nakladani_patra %}
-                                        <div class="movement-floor">
-                                            <div class="movement-label">Patro {{ patro.patro }}</div>
-                                            {% include "orders/includes/patro_rack.html" with polozky=patro.polozky patro=patro.patro highlighted_bedna_id=bedna.id only %}
-                                        </div>
-                                    {% endfor %}
-                                </section>
-                            {% endif %}
                             {% for krok_item in sarze_item.kroky %}
                                 {% with krok=krok_item.krok %}
                                     <section class="movement-step pb-3 border-bottom{% if not forloop.first %} mt-4{% endif %}">
@@ -105,8 +108,15 @@
                                         </div>
                                         {% endif %}
 
-                                        {% if krok_item.zobrazit_textovy_obsah %}
-                                            <div class="movement-label mt-3">Obsah kroku se liší od nakládání</div>
+                                        {% if not krok_item.patra %}
+                                            <div class="movement-label mt-3">Krok nemá uložené položky.</div>
+                                        {% elif krok_item.zobrazit_textovy_obsah %}
+                                            {% if not krok_item.obsahuje_bednu %}
+                                                <div class="movement-label mt-3">Bedna v tomto kroku není evidovaná.</div>
+                                            {% endif %}
+                                            <div class="movement-label mt-3">
+                                                {% if sarze_item.nakladani_patra %}Obsah kroku se liší od nakládání{% else %}Obsah kroku{% endif %}
+                                            </div>
                                             {% for patro in krok_item.patra %}
                                                 <div class="movement-floor">
                                                     <div class="movement-label">Patro {{ patro.patro }}</div>

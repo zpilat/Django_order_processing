@@ -96,7 +96,7 @@ from .choices import (
 from .utils import (
     utilita_validate_excel_upload, build_postup_vyroby_cases, truncate_with_title, parse_sarze_search_term,
     format_decimal_csv, format_cislo_bedny, format_skupina_TZ, build_fake_skupina_TZ_annotation,
-    prirad_barvy_polozkam_pater, nastav_porovnani_kroku_s_nakladanim, rozlozeni_rostu_pri_nakladani,
+    pohyb_bedny_v_sarzich, rozlozeni_rostu_pri_nakladani,
 )
 from .services.mereni_bedny_service import pozadavek_zkousky, rozsah_mereni_zakaznika
 
@@ -3351,62 +3351,9 @@ class BednaAdmin(HistoryViewOnlyAdmin):
         if not obj or not obj.pk:
             return '-'
 
-        krok_ids = SarzeKrokBedna.objects.filter(bedna=obj).values('krok_id')
-        polozky = list(
-            SarzeKrokBedna.objects
-            .filter(krok_id__in=Subquery(krok_ids))
-            .select_related('krok', 'krok__sarze', 'krok__zarizeni', 'bedna', 'bedna__zakazka')
-            .order_by(
-                'krok__sarze__cislo_sarze',
-                'krok__poradi',
-                '-patro',
-                'pk',
-            )
-        )
-        if not polozky:
+        pohyb = pohyb_bedny_v_sarzich(obj, 'sarze__cislo_sarze', 'poradi')
+        if not pohyb:
             return 'Bez záznamů v šaržích.'
-
-        pohyb = []
-        pohyb_by_sarze = {}
-        pohyb_by_krok = {}
-        for polozka in polozky:
-            sarze_id = polozka.krok.sarze_id
-            sarze_group = pohyb_by_sarze.get(sarze_id)
-            if sarze_group is None:
-                sarze_group = {
-                    'sarze': polozka.krok.sarze,
-                    'kroky': [],
-                }
-                pohyb_by_sarze[sarze_id] = sarze_group
-                pohyb.append(sarze_group)
-
-            krok_group = pohyb_by_krok.get(polozka.krok_id)
-            if krok_group is None:
-                krok_group = {
-                    'krok': polozka.krok,
-                    'patra': [],
-                    'patra_by_number': {},
-                }
-                pohyb_by_krok[polozka.krok_id] = krok_group
-                sarze_group['kroky'].append(krok_group)
-
-            patro_group = krok_group['patra_by_number'].get(polozka.patro)
-            if patro_group is None:
-                patro_group = {
-                    'patro': polozka.patro,
-                    'polozky': [],
-                }
-                krok_group['patra_by_number'][polozka.patro] = patro_group
-                krok_group['patra'].append(patro_group)
-
-            patro_group['polozky'].append(polozka)
-
-        for sarze_group in pohyb:
-            for krok_group in sarze_group['kroky']:
-                for patro_group in krok_group['patra']:
-                    prirad_barvy_polozkam_pater(patro_group['polozky'])
-                krok_group.pop('patra_by_number', None)
-        nastav_porovnani_kroku_s_nakladanim(pohyb)
 
         return mark_safe(render_to_string(
             'admin/orders/bedna/_sarze_movement.html',
