@@ -57,13 +57,13 @@
                     </button>
                     {% if sarze_item.nakladani_patra %}
                         <section class="movement-loading-layout">
-                            <div class="fw-bold mb-2">Rozložení roštu při nakládání</div>
+                            <div class="fw-bold mb-2 px-3">Rozložení roštu při nakládání</div>
                             {% if not sarze_item.krok_nakladani.obsahuje_bednu %}
-                                <p class="movement-label mb-2">Bedna při nakládání nebyla evidovaná.</p>
+                                <p class="movement-label mb-2 px-3">Bedna při nakládání nebyla evidovaná.</p>
                             {% endif %}
                             {% for patro in sarze_item.nakladani_patra %}
                                 <div class="movement-floor">
-                                    <div class="movement-label">Patro {{ patro.patro }}</div>
+                                    <div class="movement-label px-3">Patro {{ patro.patro }}</div>
                                     {% include "orders/includes/patro_rack.html" with polozky=patro.polozky patro=patro.patro highlighted_bedna_id=bedna.id only %}
                                 </div>
                             {% endfor %}

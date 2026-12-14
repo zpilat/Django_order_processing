@@ -227,10 +227,9 @@
 }
 
 .movement-loading-layout {
-    margin: .75rem 1rem;
-    padding: .75rem;
-    border: var(--bs-border-width) var(--bs-border-style) var(--bs-border-color);
-    border-radius: var(--bs-border-radius);
+    margin-block: .75rem;
+    padding-block: .75rem;
+    border-block: var(--bs-border-width) var(--bs-border-style) var(--bs-border-color);
     background: var(--bs-tertiary-bg);
 }
 
