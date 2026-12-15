@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.test import override_settings
 from django.urls import reverse
 
 from orders.choices import RovnaniChoice, StavBednyChoice, TryskaniChoice, TypZkouskyChoice, UvolneniKontrolyChoice
@@ -99,7 +100,7 @@ class MereniBednyFormTests(KontrolaBednyTestBase):
         self.assertContains(response, f'Požadavek z předpisu {predpis.nazev}')
         self.assertNotContains(response, 'Požadavek zákazníka')
         self.assertNotContains(response, 'QS max.')
-        self.assertEqual(len(response.context['formset'].forms), 5)
+        self.assertEqual(len(response.context['formset'].forms), 2)
         self.assertFalse(KontrolaBedny.objects.exists())
         html = response.content.decode('utf-8')
         requirement = html.split('Požadavek z předpisu', 1)[1].split('</section>', 1)[0]
@@ -156,7 +157,7 @@ class MereniBednyFormTests(KontrolaBednyTestBase):
 
     def test_each_type_has_its_own_form(self):
         customer = self.bedna.zakazka.kamion_prijem.zakaznik
-        customer.min_hodnot_mechanicke = 5
+        customer.min_hodnot_mechanicke = 7
         customer.min_hodnot_tvrdost = 2
         customer.min_hodnot_prohyb = 3
         customer.pocet_vrutu_pro_kontrolu_prohybu = 25
@@ -169,28 +170,32 @@ class MereniBednyFormTests(KontrolaBednyTestBase):
         customer.save(update_fields=fields + ('zkratka', 'max_krivych_vrutu'))
         self.create_measurement(kind=TypZkouskyChoice.PROHYB_PO_TZ, value='0.9')
         expected = {
-            TypZkouskyChoice.OHYB: 'Min. 5 vzorků',
-            TypZkouskyChoice.KRUT: 'Min. 5 vzorků',
-            TypZkouskyChoice.PROHYB_PO_TZ: 'Min. 3 hodnoty z 25 vzorků',
-            TypZkouskyChoice.PROHYB_PO_KOULENI: 'Min. 3 hodnoty z 25 vzorků',
-            TypZkouskyChoice.PROHYB_PO_ROVNANI: 'Min. 3 hodnoty z 25 vzorků',
-            TypZkouskyChoice.TVRDOST_POVRCHU: 'Min. 2 vzorky',
-            TypZkouskyChoice.TVRDOST_JADRA: 'Min. 2 vzorky',
-            TypZkouskyChoice.VRSTVA: '',
+            TypZkouskyChoice.OHYB: ('Min. 7 vzorků', 7),
+            TypZkouskyChoice.KRUT: ('Min. 7 vzorků', 7),
+            TypZkouskyChoice.PROHYB_PO_TZ: ('Min. 3 hodnoty z 25 vzorků', 2),
+            TypZkouskyChoice.PROHYB_PO_KOULENI: ('Min. 3 hodnoty z 25 vzorků', 3),
+            TypZkouskyChoice.PROHYB_PO_ROVNANI: ('Min. 3 hodnoty z 25 vzorků', 3),
+            TypZkouskyChoice.TVRDOST_POVRCHU: ('Min. 2 vzorky', 2),
+            TypZkouskyChoice.TVRDOST_JADRA: ('Min. 2 vzorky', 2),
+            TypZkouskyChoice.VRSTVA: ('', 1),
         }
         overview_url = reverse('bedna_kontrola', args=[self.bedna.cislo_bedny])
         overview = self.client.get(overview_url)
-        self.assertEqual({item['typ']: item['rozsah_mereni'] for item in overview.context['zkousky']}, expected)
+        self.assertEqual(
+            {item['typ']: item['rozsah_mereni'] for item in overview.context['zkousky']},
+            {kind: scope for kind, (scope, _) in expected.items()},
+        )
         overview_rows = overview.content.decode('utf-8').split('<div class="list-group-item')[1:]
         for item, row in zip(overview.context['zkousky'], overview_rows, strict=True):
             kind = TypZkouskyChoice(item['typ'])
-            scope = expected[kind]
+            scope, form_count = expected[kind]
             response = self.client.get(self.url_for(kind))
             self.assertEqual(response.status_code, 200)
             self.assertContains(response, kind.label)
             self.assertContains(response, 'autofocus', count=1)
             self.assertContains(response, '<form method="post" novalidate autocomplete="off" id="measurement-form">')
             self.assertEqual(response.context['formset'].empty_form.fields['hodnota'].widget.attrs['autocomplete'], 'off')
+            self.assertEqual(response.context['formset'].total_form_count(), form_count)
             self.assertEqual(response.context['rozsah_mereni'], scope)
             if scope:
                 self.assertNotIn('Rozsah měření podle zákazníka:', row)
@@ -216,8 +221,26 @@ class MereniBednyFormTests(KontrolaBednyTestBase):
         customer.pocet_vrutu_pro_kontrolu_prohybu = 25
         customer.save(update_fields=fields)
         self.assertNotContains(self.client.get(overview_url), 'Rozsah měření podle zákazníka:')
+        expected_counts = {
+            TypZkouskyChoice.PROHYB_PO_TZ: 2,
+            TypZkouskyChoice.VRSTVA: 1,
+        }
         for kind in TypZkouskyChoice:
-            self.assertNotContains(self.client.get(self.url_for(kind)), 'Rozsah měření podle zákazníka:')
+            response = self.client.get(self.url_for(kind))
+            self.assertNotContains(response, 'Rozsah měření podle zákazníka:')
+            self.assertEqual(response.context['formset'].total_form_count(), expected_counts.get(kind, 5))
+
+    @override_settings(DATA_UPLOAD_MAX_NUMBER_FIELDS=15)
+    def test_new_measurement_rows_fit_the_request_field_limit(self):
+        customer = self.bedna.zakazka.kamion_prijem.zakaznik
+        customer.min_hodnot_tvrdost = 10
+        customer.save(update_fields=['min_hodnot_tvrdost'])
+        page = self.client.get(self.url)
+        self.assertEqual(page.context['formset'].total_form_count(), 3)
+        rows = [{'id': '', 'hodnota': '580'}, {'id': '', 'hodnota': ''}, {'id': '', 'hodnota': ''}]
+        result = self.client.post(self.url, self.payload(page, rows))
+        self.assertRedirects(result, reverse('bedna_kontrola', args=[self.bedna.cislo_bedny]))
+        self.assertEqual(MereniBedny.objects.count(), 1)
 
     def test_native_autofocus_skips_filled_zero_values_and_deleted_rows(self):
         first = self.create_measurement(value='0')

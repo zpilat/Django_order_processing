@@ -10,6 +10,13 @@ from orders.models import KontrolaBedny, MereniBedny
 from orders.quality_card_labels import minimum_samples_labels, minimum_values_labels
 
 
+ZKOUSKY_PROHYBU = (
+    TypZkouskyChoice.PROHYB_PO_TZ,
+    TypZkouskyChoice.PROHYB_PO_KOULENI,
+    TypZkouskyChoice.PROHYB_PO_ROVNANI,
+)
+
+
 def bedna_ma_ulozene_mereni():
     """Příznak alespoň jednoho měření pro queryset beden."""
     return Exists(MereniBedny.objects.filter(kontrola__bedna_id=OuterRef('pk')))
@@ -83,25 +90,27 @@ def omezeni_uvolneni_prohybem(bedna, *, typ_zkousky=None):
     )
 
 
+def minimum_hodnot_zkousky(zakaznik, typ_zkousky):
+    if typ_zkousky in ZKOUSKY_PROHYBU:
+        return zakaznik.min_hodnot_prohyb
+    field = {
+        TypZkouskyChoice.OHYB: 'min_hodnot_mechanicke',
+        TypZkouskyChoice.KRUT: 'min_hodnot_mechanicke',
+        TypZkouskyChoice.TVRDOST_POVRCHU: 'min_hodnot_tvrdost',
+        TypZkouskyChoice.TVRDOST_JADRA: 'min_hodnot_tvrdost',
+    }.get(typ_zkousky)
+    return getattr(zakaznik, field) if field else None
+
+
 def rozsah_mereni_zakaznika(zakaznik, typ_zkousky):
-    if typ_zkousky in (
-        TypZkouskyChoice.PROHYB_PO_TZ, TypZkouskyChoice.PROHYB_PO_KOULENI,
-        TypZkouskyChoice.PROHYB_PO_ROVNANI,
-    ):
+    minimum = minimum_hodnot_zkousky(zakaznik, typ_zkousky)
+    if typ_zkousky in ZKOUSKY_PROHYBU:
         labels = minimum_values_labels(
-            zakaznik.min_hodnot_prohyb, {},
+            minimum, {},
             sample_count=zakaznik.pocet_vrutu_pro_kontrolu_prohybu,
         )
     else:
-        field = {
-            TypZkouskyChoice.OHYB: 'min_hodnot_mechanicke',
-            TypZkouskyChoice.KRUT: 'min_hodnot_mechanicke',
-            TypZkouskyChoice.TVRDOST_POVRCHU: 'min_hodnot_tvrdost',
-            TypZkouskyChoice.TVRDOST_JADRA: 'min_hodnot_tvrdost',
-        }.get(typ_zkousky)
-        if field is None:
-            return ''
-        labels = minimum_samples_labels(getattr(zakaznik, field), {})
+        labels = minimum_samples_labels(minimum, {})
     return labels.get('main', '')
 
 

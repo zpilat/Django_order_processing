@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from django.db import connection, transaction
 from django.db.models import Exists, OuterRef, Q
 from django.forms import BaseFormSet, formset_factory
@@ -299,9 +300,17 @@ class MereniBednyForm(forms.Form):
 
 
 class BaseMereniBednyFormSet(BaseFormSet):
-    def __init__(self, *args, measurements=(), **kwargs):
+    def __init__(self, *args, measurements=(), first_entry_rows=None, **kwargs):
         self.measurements = list(measurements)
-        self.extra = 1 if self.measurements else 5
+        if self.measurements:
+            self.extra = 1
+        elif first_entry_rows is not None:
+            self.extra = min(first_entry_rows, self.max_num)
+            field_limit = settings.DATA_UPLOAD_MAX_NUMBER_FIELDS
+            if field_limit is not None:
+                # Four management fields, the snapshot and CSRF token also go in the POST.
+                fields_per_row = len(self.form.base_fields) + int(self.can_delete)
+                self.extra = min(self.extra, max(0, (field_limit - 6) // fields_per_row))
         kwargs['initial'] = [
             {'id': item.pk, 'hodnota': item.hodnota}
             for item in self.measurements

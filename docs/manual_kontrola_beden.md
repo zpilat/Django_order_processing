@@ -54,7 +54,7 @@ Pod názvem a limitem zkoušky se zobrazuje samostatný řádek s rozsahem měř
 
 1. U zkoušky klikněte na **Zadat / upravit hodnoty**.
 2. Zkontrolujte požadavek. Běžné zkoušky čerpají požadavky z předpisu zakázky; prohyb má meze podle zákazníka a délky.
-3. Zadejte jednotlivé hodnoty. Prohyb se zadává v mm, ostatní hodnoty v jednotkách předpisu. Lze použít desetinnou čárku, nejvýše čtyři desetinná místa.
+3. Zadejte jednotlivé hodnoty. Při prvním zápisu **Vrstvy** se zobrazí jedno prázdné pole. U ostatních zkoušek odpovídá počet polí minimu zákazníka až do technického limitu formuláře, nebo se zobrazí pět polí, pokud minimum není nastavené. Pokud už zkouška obsahuje uložené hodnoty, zobrazí se vedle nich jeden prázdný řádek. Prohyb se zadává v mm, ostatní hodnoty v jednotkách předpisu. Lze použít desetinnou čárku, nejvýše čtyři desetinná místa.
 4. Další řádky přidejte pomocí **+ Přidat hodnotu**. Prázdné nové řádky se neuloží; checkbox vlevo označí existující hodnotu ke smazání při uložení.
 5. Klikněte na **Uložit hodnoty**. Vrátíte se na kontrolu bedny.
 

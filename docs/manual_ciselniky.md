@@ -50,7 +50,7 @@ Otevřete **Zákazníci → konkrétní zákazník → Kontrola kvality**.
 
 Nastavení **Vyplněné KKK po zakázkách** se použije při dalším tisku, včetně již expedovaných kamionů, a jeho změny se zaznamenávají do historie zákazníka. Různé záznamy zakázek se stejným artiklem dostanou samostatná PDF; při shodě názvů se doplní ID zakázky. Znaky nevhodné pro název souboru se nahradí podtržítkem.
 
-Všechna tři minima zapisovaných hodnot mohou zůstat prázdná (minimum neuvedeno), ale vyplněná musí být alespoň 1. Jsou podkladem pro zobrazení rozsahu měření a KKK; neberte je jako potvrzení, že systém automaticky vynutí počet všech zapsaných měření.
+Všechna tři minima zapisovaných hodnot mohou zůstat prázdná (minimum neuvedeno). Vyplněné minimum musí být alespoň 1. Určuje rozsah měření v aplikaci a KKK a počet připravených polí při prvním zápisu zkoušky, až do technického limitu formuláře. Při uložení měření mohou některá pole zůstat prázdná.
 
 **Dopad změny:** kontrola a nově generovaná vyplněná KKK používají aktuální zákaznické nastavení. Změna maxima může změnit dostupné rozhodnutí o uvolnění i zvýraznění již uložených měření. Sama znovu neuloží kontroly ani nepřepočítá technologické stavy všech beden. U dotčených rozpracovaných beden ověřte měření a znovu uložte výstupní kontrolu; od K expedici postupujte podle [návodu oprav](manual_mimoradne_situace.md#6-oprava-kontroly-před-expedicí).
 

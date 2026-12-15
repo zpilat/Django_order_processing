@@ -79,7 +79,7 @@ from .services.dashboard_bedny_service import build_bedny_visual_summary
 from .services.mapa_vyroby_service import build_mapa_vyroby
 from .services.pozice_beden_service import get_bedny_podle_pozice
 from .services.mereni_bedny_service import (
-    bedna_ma_ulozene_mereni,
+    bedna_ma_ulozene_mereni, minimum_hodnot_zkousky,
     pozadavek_zkousky, rozsah_mereni_zakaznika, mereni_snapshot, kontrola_snapshot, ulozit_mereni_zkousky,
     omezeni_uvolneni_prohybem,
 )
@@ -1103,9 +1103,15 @@ def bedna_mereni_zkousky_view(request, cislo_bedny: int, typ_zkousky: str):
             MereniBedny.objects.filter(kontrola__bedna=bedna, typ_zkousky=typ_zkousky)
             .select_related('zmeril').order_by('poradi')
         )
+        zakaznik = bedna.zakazka.kamion_prijem.zakaznik
+        first_entry_rows = (
+            1 if typ_zkousky == TypZkouskyChoice.VRSTVA
+            else minimum_hodnot_zkousky(zakaznik, typ_zkousky)
+        )
         formset = MereniBednyFormSet(
             request.POST if request.method == 'POST' else None,
             measurements=measurements, prefix='mereni',
+            first_entry_rows=first_entry_rows,
         )
         return bedna, measurements, formset
 
