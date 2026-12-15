@@ -125,6 +125,28 @@ Pokud základní cenu nenajde žádný záznam nebo vyhovuje více záznamů, v�
 
 **Ceny se vyhledávají z aktuálního číselníku.** Změna částek nebo vazeb může ovlivnit i přepočet existujících a expedovaných zakázek a opětovný tisk dokladů. Číselník nemá pole platnosti od/do ani automatickou fixaci ceny k datu příjmu. Před změnou dohodněte rozsah s odpovědným pracovníkem a uschovejte již vydané doklady.
 
+### Typy a nákupní ceny zinkování
+
+1. V **Číselníky → Typy zinkování** založte typ s popisem, minimální tloušťkou
+   v µm a případnou poznámkou.
+2. Pod typem zadejte nákupní sazby v **EUR/kg netto**. Pro každou zinkovnu
+   můžete zadat vlastní pásma. Dolní hranice v mm je včetně a horní je vyjma.
+   Prázdná horní hranice označuje pásmo bez horního omezení. Pásma jedné
+   zinkovny u stejného typu se nesmějí překrývat.
+3. V **Předpisech → Technologie a poznámka** přiřaďte **Typ zinkování**.
+   Pole je nepovinné, například u předpisů pro zboží bez zinkování.
+
+Odkaz **Historie sazeb** v detailu typu zobrazí založení, úpravy i odebrání
+cenových řádků. Přehled uvádí uživatele, čas a rozdíl proti předchozí verzi
+včetně sazby a hranic pásma. Při první úpravě dříve založené sazby se do historie
+zaznamená i stav těsně před úpravou. Přehled všech typů je v **Číselníky → Historie
+nákupních cen zinkování**.
+
+Ceník je určený pro tvorbu objednávek zinkovně podle aktuálních sazeb a pásem.
+Podkladem pro výpočet částky bude netto hmotnost z odeslání. Vystavené PDF si
+obsluha uloží do vlastního adresáře. Minimální tloušťka typu v µm je požadavek
+pro zinkovnu. Pro výstupní kontrolu se používají údaje o vrstvě v předpisu.
+
 ## 7. Odběratelé, pozice a pracoviště
 
 ### Odběratelé

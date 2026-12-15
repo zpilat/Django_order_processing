@@ -40,7 +40,7 @@ from .import_strategies import BaseImportStrategy, EURImportStrategy, SPXImportS
 from .models import (
     Zakaznik, Kamion, Zakazka, Bedna, Predpis, Odberatel, TypHlavy, Cena, Pozice, Pletivo, PoziceZakazkaOrder, Rozpracovanost,
     Zarizeni, Sarze, SarzeKrok, SarzeKrokBedna, Notification, PriorityNotificationRecipient,
-    KontrolaBedny, MereniBedny, ZaznamNeshody, OdeslaniDoZinkovny,
+    KontrolaBedny, MereniBedny, ZaznamNeshody, OdeslaniDoZinkovny, TypZinkovani, CenaZinkovani,
 )
 from .services.evidence_neshod_service import snapshot_zkousky_pro_zobrazeni
 from .services.exceptions import ServiceValidationError
@@ -86,6 +86,8 @@ from .forms import (
     MereniHodnotaInput,
     BednaAdminForm,
     BednaChangeListForm,
+    CenaZinkovaniForm,
+    CenaZinkovaniInlineFormSet,
     ImportZakazekForm,
     ZakazkaInlineForm,
     ZakazkaAdminForm,
@@ -4889,6 +4891,39 @@ class MereniBednyAdmin(ReadOnlySimpleHistoryAdmin):
         )
 
 
+class CenaZinkovaniInline(admin.TabularInline):
+    model = CenaZinkovani
+    form = CenaZinkovaniForm
+    formset = CenaZinkovaniInlineFormSet
+    fields = ('zinkovna', 'delka_min', 'delka_max', 'cena_za_kg')
+    extra = 1
+    formfield_overrides = {
+        models.DecimalField: {'widget': TextInput(attrs={'size': '9', 'inputmode': 'decimal'}), 'localize': True},
+    }
+
+
+@admin.register(TypZinkovani)
+class TypZinkovaniAdmin(admin.ModelAdmin):
+    change_form_template = 'admin/orders/typzinkovani/change_form.html'
+    list_display = ('popis', 'min_tloustka')
+    search_fields = ('popis',)
+    inlines = (CenaZinkovaniInline,)
+    formfield_overrides = {models.DecimalField: {'localize': True}}
+
+
+@admin.register(CenaZinkovani.history.model)
+class HistoricalCenaZinkovaniAdmin(ReadOnlyHistoryAdmin):
+    list_display = (
+        'typ_zinkovani', 'zinkovna', 'delka_min', 'delka_max', 'cena_za_kg',
+        'history_date', 'history_user', 'history_type', 'changes', 'history_change_reason',
+    )
+    list_filter = ('typ_zinkovani', 'zinkovna', 'history_type', 'history_user')
+    search_fields = ('typ_zinkovani__popis', 'zinkovna__nazev', 'zinkovna__zkratka')
+    date_hierarchy = 'history_date'
+    list_select_related = ('history_user',)
+    history_related_fields = ('typ_zinkovani', 'zinkovna')
+
+
 @admin.register(Predpis)
 class PredpisAdmin(HistoryViewOnlyAdmin):
     """
@@ -4922,7 +4957,7 @@ class PredpisAdmin(HistoryViewOnlyAdmin):
         ('Vrstva', {'fields': (
             'vrstva', 'vrstva_2', ('vrstva_min', 'vrstva_max', 'vrstva_qsmax'), 'popis_vrstva', 'popis_vrstva_2',
         ), 'description': 'Jedna společná sada číselných mezí v mm pro oba textové řádky vrstvy.'}),
-        ('Technologie a poznámka', {'fields': ('popousteni', 'sarzovani', 'pletivo', 'poznamka')}),
+        ('Technologie a poznámka', {'fields': ('popousteni', 'sarzovani', 'pletivo', 'typ_zinkovani', 'poznamka')}),
     )
     list_display = ('nazev', 'skupina', 'get_zakaznik_zkraceny_nazev', 'ohyb', 'krut', 'povrch', 'jadro', 'vrstva', 'popousteni',
                     'sarzovani', 'pletivo', 'poznamka', 'aktivni')

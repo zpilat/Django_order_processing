@@ -531,6 +531,26 @@ class Pletivo(models.Model):
         return self.nazev
 
 
+class TypZinkovani(models.Model):
+    popis = models.CharField(max_length=100, verbose_name='Popis')
+    min_tloustka = models.DecimalField(
+        max_digits=7, decimal_places=2, validators=[MinValueValidator(Decimal('0'))],
+        verbose_name='Minimální tloušťka (µm)',
+    )
+    poznamka = models.TextField(blank=True, verbose_name='Poznámka')
+
+    class Meta:
+        verbose_name = 'Typ zinkování'
+        verbose_name_plural = 'typy zinkování'
+        ordering = ('popis', 'min_tloustka')
+        constraints = [
+            models.CheckConstraint(condition=Q(min_tloustka__gte=0), name='typ_zinkovani_nezaporna_tloustka'),
+        ]
+
+    def __str__(self):
+        return f'{self.popis} · min. {self.min_tloustka} µm'
+
+
 class Predpis(models.Model):
     """
     Předpis zákazníka pro tepelné zpracování pro přiřazení skupiny TZ.
@@ -606,6 +626,10 @@ class Predpis(models.Model):
     popousteni = models.CharField(max_length=50, verbose_name='Popouštění', blank=True, null=True)
     sarzovani = models.CharField(max_length=50, verbose_name='Šaržování', blank=True, null=True)
     pletivo = models.ForeignKey(Pletivo, on_delete=models.SET_NULL, related_name='predpisy', verbose_name='Pletivo', blank=True, null=True)
+    typ_zinkovani = models.ForeignKey(
+        TypZinkovani, on_delete=models.PROTECT, related_name='predpisy',
+        null=True, blank=True, verbose_name='Typ zinkování',
+    )
     popis_povrch = models.CharField(max_length=50, verbose_name='Povrch - popis', blank=True, null=True)
     popis_povrch_2 = models.CharField(max_length=50, verbose_name='Povrch - popis 2', blank=True, null=True)
     popis_jadro = models.CharField(max_length=50, verbose_name='Jádro - popis', blank=True, null=True)
@@ -938,6 +962,53 @@ class Zakazka(models.Model):
             )
         return super().delete(using=using, keep_parents=keep_parents)
     
+
+class CenaZinkovani(models.Model):
+    """Aktuální nákupní sazba v EUR za kg netto pro jedno délkové pásmo."""
+
+    typ_zinkovani = models.ForeignKey(TypZinkovani, on_delete=models.CASCADE, related_name='ceny', verbose_name='Typ zinkování')
+    zinkovna = models.ForeignKey(
+        Odberatel, on_delete=models.PROTECT, related_name='ceny_zinkovani',
+        verbose_name='Zinkovna',
+    )
+    delka_min = models.DecimalField(
+        max_digits=6, decimal_places=1, validators=[MinValueValidator(Decimal('0'))],
+        verbose_name='Délka od (mm, včetně)',
+    )
+    delka_max = models.DecimalField(
+        max_digits=6, decimal_places=1, blank=True, null=True, verbose_name='Délka do (mm, vyjma)',
+        help_text='Prázdné pole označuje pásmo bez horní hranice.',
+    )
+    cena_za_kg = models.DecimalField(
+        max_digits=10, decimal_places=4, validators=[MinValueValidator(Decimal('0'))],
+        verbose_name='Sazba (EUR/kg netto)',
+    )
+    history = HistoricalRecords(
+        verbose_name='Historický záznam nákupní ceny zinkování',
+        verbose_name_plural='historie nákupních cen zinkování',
+    )
+
+    class Meta:
+        verbose_name = 'Nákupní cena zinkování'
+        verbose_name_plural = 'nákupní ceny zinkování'
+        ordering = ('zinkovna__nazev', 'delka_min')
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(delka_min__gte=0) & (Q(delka_max__isnull=True) | Q(delka_max__gt=F('delka_min'))),
+                name='cena_zinkovani_platne_pasmo',
+            ),
+            models.CheckConstraint(condition=Q(cena_za_kg__gte=0), name='cena_zinkovani_nezaporna_sazba'),
+        ]
+
+    def __str__(self):
+        return f'{self.typ_zinkovani.popis} · {self.zinkovna.zkratka} · od {self.delka_min} mm'
+
+    def clean(self):
+        super().clean()
+        hranice = (self.delka_min, self.delka_max)
+        if all(isinstance(hodnota, Decimal) and hodnota.is_finite() for hodnota in hranice) and self.delka_max <= self.delka_min:
+            raise ValidationError({'delka_max': 'Horní hranice musí být větší než dolní hranice.'})
+
 
 class Cena(models.Model):
     """Aktuální ceníkové sazby EUR/kg pro zákazníka, předpisy a interval délek.

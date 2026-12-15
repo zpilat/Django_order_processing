@@ -29,7 +29,10 @@ ORDERS_ADMIN_SECTIONS = (
     {
         'key': 'ciselniky',
         'title': 'Číselníky',
-        'models': ('zakaznik', 'odberatel', 'cena', 'typhlavy', 'predpis', 'pletivo', 'pozice'),
+        'models': (
+            'zakaznik', 'odberatel', 'cena', 'typhlavy', 'predpis', 'typzinkovani',
+            'historicalcenazinkovani', 'pletivo', 'pozice',
+        ),
     },
     {
         'key': 'system',

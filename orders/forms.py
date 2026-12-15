@@ -17,7 +17,10 @@ from orders.services.mereni_bedny_service import omezeni_uvolneni_prohybem
 from orders.services.stav_bedny_service import duvody_neuplne_kontroly, vyhodnotit_stavy_pri_zkontrolovani
 from orders.services.zinkovani_service import opravitelna_odeslani_do_zinkovny
 
-from .models import Sarze, SarzeKrok, Zakaznik, Kamion, Zakazka, Bedna, Predpis, Odberatel, Pozice, Zarizeni, KontrolaBedny, DOBA_ZKOUSKY_FIELDS
+from .models import (
+    Sarze, SarzeKrok, Zakaznik, Kamion, Zakazka, Bedna, Predpis, Odberatel, Pozice, Zarizeni, KontrolaBedny,
+    DOBA_ZKOUSKY_FIELDS, TypZinkovani, CenaZinkovani,
+)
 from .choices import (
     StavBednyChoice,
     StavSarzeChoice,
@@ -771,6 +774,73 @@ class PridatBednyKOdeslaniDoZinkovnyForm(forms.Form):
         self.fields['odeslani'].label_from_instance = lambda odeslani: (
             f'{odeslani.cislo_dl} · {odeslani.zinkovna_nazev} · {odeslani.datum:%d. %m. %Y}'
         )
+
+
+class CenaZinkovaniForm(forms.ModelForm):
+    class Meta:
+        model = CenaZinkovani
+        fields = ('zinkovna', 'delka_min', 'delka_max', 'cena_za_kg')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        zinkovna = self.fields.get('zinkovna')
+        if zinkovna is not None:
+            zinkovna.queryset = zinkovna.queryset.filter(
+                Q(nabizet_pro_zinkovani=True) | Q(pk=self.instance.zinkovna_id),
+            )
+
+
+class CenaZinkovaniInlineFormSet(forms.BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+        zmenene_formulare = [form for form in self.forms if form.has_changed() and form.cleaned_data]
+        if not zmenene_formulare:
+            return
+
+        pasma = []
+        if self.instance.pk is not None:
+            # Admin ukládá typ i pásma v jedné transakci. Další editace téhož typu počká na její konec.
+            if not TypZinkovani.objects.select_for_update().filter(pk=self.instance.pk).exists():
+                raise ValidationError('Typ zinkování již neexistuje.')
+            zmenene_ids = [form.instance.pk for form in zmenene_formulare if form.instance.pk is not None]
+            pasma = list(
+                CenaZinkovani.objects.filter(typ_zinkovani=self.instance).exclude(pk__in=zmenene_ids)
+                .values_list('zinkovna_id', 'delka_min', 'delka_max')
+            )
+
+        for form in zmenene_formulare:
+            data = form.cleaned_data
+            if not data.get('DELETE'):
+                pasma.append((data['zinkovna'].pk, data['delka_min'], data['delka_max']))
+        self.overit_pasma(pasma)
+
+    def save_existing_objects(self, commit=True):
+        if commit:
+            menene_ids = [
+                form.instance.pk for form in self.initial_forms if form.instance.pk is not None and form.has_changed()
+            ]
+            if menene_ids:
+                # Sazby založené před zavedením historie získají při první úpravě i původní hodnoty.
+                historie = CenaZinkovani.history.model.objects.filter(id=OuterRef('pk'))
+                puvodni = list(self.instance.ceny.filter(pk__in=menene_ids).filter(~Exists(historie)))
+                if puvodni:
+                    for sazba in puvodni:
+                        sazba._history_user = None
+                    CenaZinkovani.history.bulk_history_create(
+                        puvodni, default_change_reason='Původní stav sazby před první zaznamenanou změnou.',
+                    )
+        return super().save_existing_objects(commit=commit)
+
+    @staticmethod
+    def overit_pasma(pasma):
+        serazena = sorted(pasma, key=lambda pasmo: pasmo[:2])
+        for predchozi, aktualni in zip(serazena, serazena[1:]):
+            zinkovna, _, horni_hrana = predchozi
+            aktualni_zinkovna, dolni_hrana, _ = aktualni
+            if zinkovna == aktualni_zinkovna and (horni_hrana is None or dolni_hrana < horni_hrana):
+                raise ValidationError('Délková pásma pro stejnou zinkovnu se překrývají. Upravte jejich hranice.')
 
 
 class KNavezeniForm(forms.Form):

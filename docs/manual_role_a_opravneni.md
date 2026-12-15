@@ -36,6 +36,12 @@ Pro samotné prohlížení a tisk lze přidělit `orders.view_odeslanidozinkovny
 Složení závozu se upravuje uvedenými akcemi. Hlavička odeslání je pouze pro čtení.
 Příznak zinkovny v číselníku se spravuje s běžnými právy pro Odběratele.
 
+Pro číselník **Typy zinkování** a jeho nákupní sazby platí standardní oprávnění
+modelů `typzinkovani` a `cenazinkovani`. Typ zinkování na předpisu přiřazuje
+uživatel s oprávněním `orders.change_predpis`.
+Samostatný přehled historie sazeb je pouze ke čtení a používá oprávnění
+`orders.view_historicalcenazinkovani`.
+
 ## 2. Matice pracovních rolí podle skupin v databázi
 
 V databázi je následujících **9 skupin**. Tabulka shrnuje jejich skutečná práva, nikoli doporučené doplnění. Počet zahrnuje všechna přiřazená oprávnění skupiny, včetně zbylých práv odstraněných modelů; přesný soupis je v [kapitole 8](#8-přesný-soupis-oprávnění-skupin).
