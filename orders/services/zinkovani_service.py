@@ -1,10 +1,10 @@
-from itertools import groupby
-
 from django.contrib.staticfiles import finders
 from django.db import transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Exists, OuterRef, Q
 from django.http import HttpResponse
 from django.template.loader import render_to_string
+from django.utils.http import content_disposition_header
+from django.utils.text import get_valid_filename
 from weasyprint import CSS, HTML
 
 from orders.choices import StavBednyChoice, UvolneniKontrolyChoice, ZinkovaniChoice
@@ -59,12 +59,51 @@ def overit_bedny_pro_zinkovani(bedny):
         )
 
 
+def opravitelna_odeslani_do_zinkovny():
+    novejsi_polozka = PolozkaOdeslaniDoZinkovny.objects.filter(bedna_id=OuterRef('bedna_id'), pk__gt=OuterRef('pk'))
+    polozky_mimo_zavoz = PolozkaOdeslaniDoZinkovny.objects.filter(odeslani_id=OuterRef('pk')).filter(
+        Q(bedna__isnull=True)
+        | ~Q(bedna__stav_bedny=StavBednyChoice.ZKONTROLOVANO, bedna__zinkovat=ZinkovaniChoice.V_ZINKOVNE)
+        | Exists(novejsi_polozka)
+    )
+    return OdeslaniDoZinkovny.objects.filter(~Exists(polozky_mimo_zavoz))
+
+
+def _zamknout_bedny(ids):
+    bedny = Bedna.objects.filter(pk__in=ids)
+    zamcene = bedny.select_for_update(of=('self',)).order_by('pk')
+    if set(zamcene.values_list('pk', flat=True)) != ids:
+        raise ServiceValidationError('Výběr beden se změnil. Obnovte seznam a vyberte bedny znovu.')
+    return bedny
+
+
+def _zamknout_odeslani_pro_opravu(odeslani_id, dalsi_ids=()):
+    odeslani = OdeslaniDoZinkovny.objects.select_for_update().filter(pk=odeslani_id).first()
+    if odeslani is None:
+        raise ServiceValidationError('Vybrané odeslání již neexistuje.')
+    soucasne_ids = odeslani.polozky.exclude(bedna_id__isnull=True).values_list('bedna_id', flat=True)
+    _zamknout_bedny(set(soucasne_ids).union(dalsi_ids))
+    if not opravitelna_odeslani_do_zinkovny().filter(pk=odeslani.pk).exists():
+        raise ServiceValidationError('Závoz lze opravit, jen pokud jsou všechny jeho bedny stále vedené V zinkovně v tomto odeslání.')
+    return odeslani
+
+
+def _dalsi_cislo_dl(zinkovna, datum):
+    # Volající drží zámek odběratele, aby souběžná odeslání dostala vlastní čísla.
+    prefix = f'{zinkovna.zkratka}-{datum.year}-'
+    vydana = OdeslaniDoZinkovny.objects.filter(cislo_dl__startswith=prefix).values_list('cislo_dl', flat=True)
+    koncovky = (cislo.removeprefix(prefix) for cislo in vydana)
+    posledni_cislo = max((int(koncovka) for koncovka in koncovky if koncovka.isdecimal()), default=0)
+    drivejsi_odeslani = OdeslaniDoZinkovny.objects.filter(odberatel=zinkovna, datum__year=datum.year).count()
+    poradi = max(posledni_cislo, drivejsi_odeslani) + 1
+    return f'{prefix}{poradi:04d}'
+
+
 @transaction.atomic
 def ulozit_odeslani_do_zinkovny(*, ids, zinkovna_id, datum, poznamka, uzivatel):
-    zamcene = Bedna.objects.select_for_update(of=('self',)).filter(pk__in=ids).order_by('pk')
-    if not ids or set(zamcene.values_list('pk', flat=True)) != ids:
-        raise ServiceValidationError('Výběr beden se změnil. Obnovte seznam a vyberte bedny znovu.')
-    bedny = Bedna.objects.filter(pk__in=ids)
+    if not ids:
+        raise ServiceValidationError('Vyberte alespoň jednu bednu.')
+    bedny = _zamknout_bedny(ids)
     overit_bedny_pro_zinkovani(bedny)
 
     zinkovna = Odberatel.objects.select_for_update().filter(pk=zinkovna_id, nabizet_pro_zinkovani=True).first()
@@ -72,16 +111,22 @@ def ulozit_odeslani_do_zinkovny(*, ids, zinkovna_id, datum, poznamka, uzivatel):
         raise ServiceValidationError('Zvolená firma už není v nabídce pro naše zinkování. Vyberte zinkovnu znovu.')
 
     odeslani = OdeslaniDoZinkovny.objects.create(
-        datum=datum, odberatel=zinkovna, zinkovna_nazev=zinkovna.nazev,
+        cislo_dl=_dalsi_cislo_dl(zinkovna, datum), datum=datum, odberatel=zinkovna, zinkovna_nazev=zinkovna.nazev,
         zinkovna={
             field: getattr(zinkovna, field) or ''
             for field in ('adresa', 'psc', 'mesto', 'stat', 'zkratka_statu', 'kontaktni_osoba', 'telefon', 'email')
         },
         odesilatel=ODESILATEL, poznamka=poznamka, vytvoril=uzivatel,
     )
-    odeslani.cislo_dl = f'ZIN-{datum.year}-{odeslani.pk:04d}'
-    odeslani.save(update_fields=['cislo_dl'])
+    _pridat_polozky(odeslani, bedny)
+    update_queryset_with_history(
+        bedny, user=uzivatel, change_reason=f'Odeslání do zinkovny, DL {odeslani.cislo_dl}.',
+        zinkovat=ZinkovaniChoice.V_ZINKOVNE,
+    )
+    return odeslani
 
+
+def _pridat_polozky(odeslani, bedny):
     PolozkaOdeslaniDoZinkovny.objects.bulk_create([
         PolozkaOdeslaniDoZinkovny(
             odeslani=odeslani, bedna=bedna, zakazka=bedna.zakazka,
@@ -95,11 +140,41 @@ def ulozit_odeslani_do_zinkovny(*, ids, zinkovna_id, datum, poznamka, uzivatel):
         )
         for bedna in bedny.select_related('zakazka__kamion_prijem').order_by('zakazka_id', 'pk')
     ])
+
+
+@transaction.atomic
+def pridat_bedny_k_odeslani_do_zinkovny(*, odeslani_id, ids, uzivatel):
+    if not ids:
+        raise ServiceValidationError('Vyberte alespoň jednu bednu.')
+    odeslani = _zamknout_odeslani_pro_opravu(odeslani_id, ids)
+    bedny = Bedna.objects.filter(pk__in=ids)
+    overit_bedny_pro_zinkovani(bedny)
+    if odeslani.polozky.filter(cislo_bedny__in=bedny.values('cislo_bedny')).exists():
+        raise ServiceValidationError('Číslo některé z vybraných beden už je v tomto odeslání.')
+    _pridat_polozky(odeslani, bedny)
     update_queryset_with_history(
-        bedny, user=uzivatel, change_reason=f'Odeslání do zinkovny, DL {odeslani.cislo_dl}.',
+        bedny, user=uzivatel, change_reason=f'Přidání k odeslání do zinkovny, DL {odeslani.cislo_dl}.',
         zinkovat=ZinkovaniChoice.V_ZINKOVNE,
     )
     return odeslani
+
+
+@transaction.atomic
+def odebrat_bedny_z_odeslani_do_zinkovny(*, odeslani_id, polozky_ids, uzivatel):
+    if not polozky_ids:
+        raise ServiceValidationError('Vyberte alespoň jednu bednu k odebrání.')
+    odeslani = _zamknout_odeslani_pro_opravu(odeslani_id)
+    polozky = odeslani.polozky.filter(pk__in=polozky_ids)
+    bedny_ids = list(polozky.values_list('bedna_id', flat=True))
+    if len(bedny_ids) != len(polozky_ids):
+        raise ServiceValidationError('Výběr beden se změnil. Obnovte detail odeslání a vyberte bedny znovu.')
+    update_queryset_with_history(
+        Bedna.objects.filter(pk__in=bedny_ids), user=uzivatel,
+        change_reason=f'Odebrání z odeslání do zinkovny, DL {odeslani.cislo_dl}.',
+        zinkovat=ZinkovaniChoice.ZINKOVAT,
+    )
+    polozky.delete()
+    return len(bedny_ids)
 
 
 def _hmotnost_vrutu_v_gramech(bedny):
@@ -109,26 +184,35 @@ def _hmotnost_vrutu_v_gramech(bedny):
 
 
 def tisk_dl_zinkovny(odeslani):
-    polozky = odeslani.polozky.all()
-    # Po smazání zdrojové zakázky už nelze její položky spolehlivě přiřadit ke skupině.
-    skupiny = groupby(
-        polozky,
-        key=lambda polozka: (polozka.zakazka_id, polozka.pk if polozka.zakazka_id is None else None),
-    )
-    zakazky = []
-    for _, skupina in skupiny:
-        bedny = list(skupina)
-        zakazky.append({'bedny': bedny, 'hmotnost_vrutu_g': _hmotnost_vrutu_v_gramech(bedny)})
+    # Údaje a součty musí vycházet ze stejného čtení i při souběžné opravě závozu.
+    polozky = list(odeslani.polozky.all())
+    if not polozky:
+        raise ServiceValidationError('Dodací list lze vytisknout, až odeslání bude obsahovat alespoň jednu bednu.')
+
+    skupiny = {}
+    for polozka in polozky:
+        # Bez zdrojové zakázky nelze položku spolehlivě spojit s jinou zakázkou.
+        klic = (
+            polozka.zakazka_id, polozka.pk if polozka.zakazka_id is None else None,
+            polozka.artikl, polozka.popis, polozka.prumer, polozka.delka,
+        )
+        skupiny.setdefault(klic, []).append(polozka)
+    hmotnosti = [polozka.hmotnost for polozka in polozky if polozka.hmotnost is not None]
+    mnozstvi = [polozka.mnozstvi for polozka in polozky if polozka.mnozstvi is not None]
     html = render_to_string('orders/dodaci_list/dodaci_list_zinkovna.html', {
         'odeslani': odeslani,
-        'zakazky': zakazky,
-        'soucty': polozky.aggregate(
-            bedny=Count('pk'), netto=Sum('hmotnost'), kusy=Sum('mnozstvi'),
-            zadane_hmotnosti=Count('hmotnost'), zadana_mnozstvi=Count('mnozstvi'),
-        ),
+        'zakazky': [
+            {'bedny': bedny, 'hmotnost_vrutu_g': _hmotnost_vrutu_v_gramech(bedny)} for bedny in skupiny.values()
+        ],
+        'soucty': {
+            'bedny': len(polozky), 'netto': sum(hmotnosti) if hmotnosti else None,
+            'kusy': sum(mnozstvi) if mnozstvi else None,
+            'zadane_hmotnosti': len(hmotnosti), 'zadana_mnozstvi': len(mnozstvi),
+        },
     })
     css_path = finders.find('orders/css/pdf_shared.css')
     pdf = HTML(string=html).write_pdf(stylesheets=[CSS(filename=css_path)] if css_path else [])
+    nazev_pdf = get_valid_filename(f'dodaci_list_{odeslani.cislo_dl}.pdf')
     return HttpResponse(pdf, content_type='application/pdf', headers={
-        'Content-Disposition': f'inline; filename="dodaci_list_{odeslani.cislo_dl}.pdf"',
+        'Content-Disposition': content_disposition_header(as_attachment=False, filename=nazev_pdf),
     })

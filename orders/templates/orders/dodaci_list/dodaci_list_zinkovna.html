@@ -23,7 +23,6 @@
     .polozky thead th { background: #e7edf7; }
     .polozky tr { break-inside: avoid; }
     .polozky .zakazka + .zakazka tr:first-child > td { border-top: 2px solid #214290; }
-    .polozky col.spolecny { background: #f0f4fa; }
     .polozky td.spolecny { vertical-align: top; }
     .cislo { text-align: right; }
     .souhrn { margin-top: 12px; text-align: right; break-inside: avoid; }
@@ -68,18 +67,15 @@
 
   <table class="table polozky">
     <colgroup>
-      <col style="width: 8%"><col style="width: 10%">
-      <col class="spolecny" style="width: 11%"><col class="spolecny" style="width: 17%"><col class="spolecny" style="width: 10%">
-      <col style="width: 8%"><col style="width: 7%">
-      <col class="spolecny" style="width: 11%"><col class="spolecny" style="width: 9%"><col class="spolecny" style="width: 9%">
+      <col style="width: 10%"><col style="width: 15%"><col style="width: 27%"><col style="width: 13%">
+      <col style="width: 12%"><col style="width: 10%"><col style="width: 13%">
     </colgroup>
     <thead>
       <tr>
-        <th scope="col">Číslo bedny</th><th scope="col">FA / Bestell</th>
+        <th scope="col">Číslo bedny</th>
         <th scope="col">Artikl</th><th scope="col">Popis</th><th scope="col">Rozměr (mm)</th>
         <th scope="col" class="cislo">Netto kg</th><th scope="col" class="cislo">Počet ks</th>
         <th scope="col" class="cislo">Hmotnost vrutu (g)</th>
-        <th scope="col">Vrstva</th><th scope="col">Povrch</th>
       </tr>
     </thead>
     {% for zakazka in zakazky %}
@@ -87,18 +83,14 @@
         {% with pocet_beden=zakazka.bedny|length %}
           {% for polozka in zakazka.bedny %}
             <tr>
-              <td>{{ polozka.cislo_bedny }}</td><td>{{ polozka.vyrobni_zakazka }}</td>
-              {% if forloop.first %}
-                <td class="spolecny" rowspan="{{ pocet_beden }}">{{ polozka.artikl }}</td>
-                <td class="spolecny" rowspan="{{ pocet_beden }}">{{ polozka.popis }}</td>
-                <td class="spolecny" rowspan="{{ pocet_beden }}">{{ polozka.prumer|floatformat:"-1" }} × {{ polozka.delka|floatformat:"-1" }}</td>
-              {% endif %}
+              <td>{{ polozka.cislo_bedny }}</td>
+              <td>{{ polozka.artikl }}</td>
+              <td>{{ polozka.popis }}</td>
+              <td>{{ polozka.prumer|floatformat:"-1" }} × {{ polozka.delka|floatformat:"-1" }}</td>
               <td class="cislo">{{ polozka.hmotnost|floatformat:"1g"|default:"—" }}</td>
               <td class="cislo">{{ polozka.mnozstvi|floatformat:"0g"|default:"—" }}</td>
               {% if forloop.first %}
                 <td class="spolecny cislo" rowspan="{{ pocet_beden }}">{{ zakazka.hmotnost_vrutu_g|floatformat:"2"|default:"—" }}</td>
-                <td class="spolecny" rowspan="{{ pocet_beden }}">{{ polozka.vrstva }}</td>
-                <td class="spolecny" rowspan="{{ pocet_beden }}">{{ polozka.povrch }}</td>
               {% endif %}
             </tr>
           {% endfor %}

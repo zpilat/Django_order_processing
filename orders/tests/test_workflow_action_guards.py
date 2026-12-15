@@ -18,6 +18,7 @@ from orders.services.expedice_service import (
     expedice_beden_do_existujiciho_kamionu, expedice_beden_do_noveho_kamionu,
     expedice_zakazek_do_existujiciho_kamionu, expedice_zakazek_do_noveho_kamionu,
 )
+from orders.services.zinkovani_service import odebrat_bedny_z_odeslani_do_zinkovny, ulozit_odeslani_do_zinkovny
 from orders.tests.tests_actions import ActionsBase
 
 
@@ -409,6 +410,51 @@ class WorkflowGuardConcurrencyTests(TransactionTestCase):
         self.bedna.refresh_from_db()
         self.assertEqual(self.bedna.zinkovat, ZinkovaniChoice.ZINKOVAT)
         self.assertFalse(OdeslaniDoZinkovny.objects.exists())
+
+    def test_soubezna_odeslani_ke_stejne_zinkovne_maji_navazujici_cisla(self):
+        self.odberatel.nabizet_pro_zinkovani = True
+        self.odberatel.zkratka = 'CVP'
+        self.odberatel.save(update_fields=['nabizet_pro_zinkovani', 'zkratka'])
+        Bedna.objects.filter(pk=self.bedna.pk).update(stav_bedny='ZK', zinkovat='KZ')
+        druha = Bedna.objects.create(
+            zakazka=self.zakazka, stav_bedny='ZK', zinkovat='KZ', hmotnost=1, tara=1, mnozstvi=1,
+        )
+        for bedna in (self.bedna, druha):
+            KontrolaBedny.objects.create(bedna=bedna, cistota='OK', ulozeni='OK', uvolneni='UV')
+
+        def odeslat(bedna):
+            return ulozit_odeslani_do_zinkovny(
+                ids={bedna.pk}, zinkovna_id=self.odberatel.pk, datum=date(2026, 12, 15), poznamka='', uzivatel=self.user,
+            )
+
+        druhe_odeslani = self.after_concurrent_change(odeslat, lambda: odeslat(druha))
+        self.assertEqual(druhe_odeslani.cislo_dl, 'CVP-2026-0002')
+        prvni_odeslani = OdeslaniDoZinkovny.objects.get(polozky__bedna=self.bedna)
+        self.assertEqual(prvni_odeslani.cislo_dl, 'CVP-2026-0001')
+
+    def test_pozinkovano_ceka_na_opravu_zavozu_a_neprepise_odebranou_bednu(self):
+        Bedna.objects.filter(pk=self.bedna.pk).update(stav_bedny='ZK', zinkovat='KZ')
+        KontrolaBedny.objects.create(bedna=self.bedna, cistota='OK', ulozeni='OK', uvolneni='UV')
+        self.odberatel.nabizet_pro_zinkovani = True
+        self.odberatel.save(update_fields=['nabizet_pro_zinkovani'])
+        odeslani = ulozit_odeslani_do_zinkovny(
+            ids={self.bedna.pk}, zinkovna_id=self.odberatel.pk, datum=date.today(), poznamka='', uzivatel=self.user,
+        )
+        polozka = odeslani.polozky.get()
+
+        def change(crate):
+            odebrat_bedny_z_odeslani_do_zinkovny(odeslani_id=odeslani.pk, polozky_ids={polozka.pk}, uzivatel=self.user)
+
+        def operation():
+            request = self.request()
+            actions.oznacit_po_zinkovani_action(self.admin, request, Bedna.objects.filter(pk=self.bedna.pk))
+            return [str(item) for item in request._messages]
+
+        feedback = self.after_concurrent_change(change, operation)
+        self.assertTrue(any('nejsou ve stavu V ZINKOVNĚ' in text for text in feedback))
+        self.bedna.refresh_from_db()
+        self.assertEqual(self.bedna.zinkovat, ZinkovaniChoice.ZINKOVAT)
+        self.assertFalse(odeslani.polozky.exists())
 
     def test_loading_confirmation_waits_and_rejects_new_pause(self):
         def change(crate):

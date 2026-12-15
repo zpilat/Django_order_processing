@@ -18,6 +18,7 @@
       <caption>Odeslané bedny ({{ polozky|length }})</caption>
       <thead>
         <tr>
+          {% if lze_odebrat_bedny %}<th scope="col">Vybrat</th>{% endif %}
           <th>Číslo bedny</th><th>Č. b. zák.</th><th>FA / Bestell</th><th>Artikl</th><th>Popis</th>
           <th>Rozměr (mm)</th><th>Netto kg</th><th>Počet ks</th><th>Vrstva</th><th>Povrch</th>
         </tr>
@@ -25,6 +26,9 @@
       <tbody>
         {% for polozka in polozky %}
           <tr>
+            {% if lze_odebrat_bedny %}
+              <td><input type="checkbox" name="polozky" value="{{ polozka.pk }}" aria-label="Vybrat bednu {{ polozka.cislo_bedny }} k odebrání"></td>
+            {% endif %}
             <th scope="row">{{ polozka.cislo_bedny }}</th>
             <td>{{ polozka.behalter_nr }}</td><td>{{ polozka.vyrobni_zakazka }}</td>
             <td>{{ polozka.artikl }}</td><td>{{ polozka.popis }}</td>
@@ -35,5 +39,11 @@
         {% endfor %}
       </tbody>
     </table>
+    {% if lze_odebrat_bedny %}
+      <div class="submit-row">
+        <input type="submit" formaction="{% url 'admin:orders_odeslanidozinkovny_odebrat_bedny' original.pk %}"
+               value="Odebrat vybrané bedny a vrátit na Zinkovat">
+      </div>
+    {% endif %}
   </section>
 {% endblock %}

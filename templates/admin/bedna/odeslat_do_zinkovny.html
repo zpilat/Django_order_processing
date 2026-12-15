@@ -9,7 +9,7 @@
 {% block content %}
   <form method="post">
     {% csrf_token %}
-    <input type="hidden" name="action" value="odeslat_na_zinkovani_action">
+    <input type="hidden" name="action" value="{{ action }}">
     {{ form.non_field_errors }}
     <fieldset class="module aligned">
       {% for field in form %}
@@ -41,7 +41,7 @@
     </div>
     <div class="submit-row">
       <a href="{{ changelist_url }}" class="button cancel-link">Zpět na bedny</a>
-      <input type="submit" name="apply" value="Potvrdit odeslání a otevřít PDF" class="default">
+      <input type="submit" name="apply" value="{{ submit_label }}" class="default">
     </div>
   </form>
 {% endblock %}

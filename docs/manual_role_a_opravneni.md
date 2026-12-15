@@ -30,11 +30,11 @@ Oprávnění `view_<model>` není plošný zákaz přístupu ke všem datům mim
 
 Společná akce **Exportovat podklady pro OMEGU** pro SPX a EUR vyžaduje aktivní staff účet a možnost zobrazit kamion (`orders.view_kamion` nebo obecné `orders.change_kamion`). Pouze čte údaje a ceny; neprovádí expedici ani změny fakturace. Postup a kontroly jednotlivých zákazníků jsou v [manuálu exportu OMEGA](manual_export_omega.md). Nová oprávnění ani automatické změny skupin nezavádí.
 
-**Odeslání do zinkovny** vyžaduje `orders.change_bedna`. Stejné oprávnění
-umožňuje zobrazit uložená odeslání a tisknout jejich dodací listy. Pro samotné
-prohlížení a tisk lze přidělit `orders.view_odeslanidozinkovny`. Údaje uloženého
-odeslání jsou v administraci pouze pro čtení. Příznak zinkovny v číselníku se
-spravuje s běžnými právy pro Odběratele.
+**Odeslání do zinkovny**, přidání a odebrání beden vyžadují `orders.change_bedna`.
+Stejné oprávnění umožňuje zobrazit uložená odeslání a tisknout jejich dodací listy.
+Pro samotné prohlížení a tisk lze přidělit `orders.view_odeslanidozinkovny`.
+Složení závozu se upravuje uvedenými akcemi. Hlavička odeslání je pouze pro čtení.
+Příznak zinkovny v číselníku se spravuje s běžnými právy pro Odběratele.
 
 ## 2. Matice pracovních rolí podle skupin v databázi
 

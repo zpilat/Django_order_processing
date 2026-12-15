@@ -15,6 +15,7 @@ import re
 from orders.utils import parse_sarze_search_term
 from orders.services.mereni_bedny_service import omezeni_uvolneni_prohybem
 from orders.services.stav_bedny_service import duvody_neuplne_kontroly, vyhodnotit_stavy_pri_zkontrolovani
+from orders.services.zinkovani_service import opravitelna_odeslani_do_zinkovny
 
 from .models import Sarze, SarzeKrok, Zakaznik, Kamion, Zakazka, Bedna, Predpis, Odberatel, Pozice, Zarizeni, KontrolaBedny, DOBA_ZKOUSKY_FIELDS
 from .choices import (
@@ -760,6 +761,16 @@ class OdeslaniDoZinkovnyForm(forms.Form):
             zinkovny = list(zinkovna.queryset.values_list('pk', flat=True)[:2])
             if len(zinkovny) == 1:
                 self.initial.setdefault('zinkovna', zinkovny[0])
+
+
+class PridatBednyKOdeslaniDoZinkovnyForm(forms.Form):
+    odeslani = forms.ModelChoiceField(queryset=opravitelna_odeslani_do_zinkovny(), label='Odeslání do zinkovny')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['odeslani'].label_from_instance = lambda odeslani: (
+            f'{odeslani.cislo_dl} · {odeslani.zinkovna_nazev} · {odeslani.datum:%d. %m. %Y}'
+        )
 
 
 class KNavezeniForm(forms.Form):

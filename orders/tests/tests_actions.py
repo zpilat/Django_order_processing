@@ -2648,7 +2648,9 @@ class StatusChangeActionsTests(ActionsBase):
 
         prehled = reverse('admin:orders_odeslanidozinkovny_changelist')
         detail = reverse('admin:orders_odeslanidozinkovny_change', args=[odeslani.pk])
-        self.assertContains(self.client.get(prehled, {'q': bedna.cislo_bedny}), odeslani.cislo_dl)
+        seznam_odeslani = self.client.get(prehled, {'q': bedna.cislo_bedny})
+        self.assertContains(seznam_odeslani, odeslani.cislo_dl)
+        self.assertContains(seznam_odeslani, 'orders/js/admin_actions_target_blank.js')
         self.assertContains(self.client.get(detail), 'Původní 12')
         opakovany_tisk = self.client.post(prehled, {
             'action': 'vytisknout_dodaci_list', 'index': '0', '_selected_action': [odeslani.pk],
@@ -2682,6 +2684,7 @@ class StatusChangeActionsTests(ActionsBase):
                 zakazka=zakazka, cislo_bedny=cislo, behalter_nr='ZakaznickeCislo',
                 artikl=zakazka.artikl, popis='Vrut do dřeva', prumer=1, delka=1,
                 hmotnost=Decimal(hmotnost) if hmotnost is not None else None, mnozstvi=mnozstvi,
+                vyrobni_zakazka='SKRYTA-FA', vrstva=f'L-{cislo}', povrch=f'P-{cislo}',
             )
 
         with patch('orders.services.zinkovani_service.HTML') as tvorba_pdf:
@@ -2691,12 +2694,15 @@ class StatusChangeActionsTests(ActionsBase):
         skupiny = html.split('<tbody class="zakazka">')[1:]
         self.assertEqual(len(skupiny), 2)
         for skupina in skupiny:
-            self.assertEqual(skupina.count('rowspan="2"'), 6)
-            self.assertEqual(skupina.count('Vrut do dřeva'), 1)
-            self.assertEqual(skupina.count('<td class="spolecny" rowspan="2"></td>'), 2)
+            self.assertEqual(skupina.count('rowspan="2"'), 1)
+            self.assertEqual(skupina.count(f'<td>{self.zakazka.artikl}</td>'), 2)
+            self.assertEqual(skupina.count('<td>Vrut do dřeva</td>'), 2)
+            self.assertEqual(skupina.count('<td>1 × 1</td>'), 2)
         self.assertEqual(html.count('<thead>'), 1)
         self.assertNotIn('<caption', html)
         self.assertNotIn('ZakaznickeCislo', html)
+        for skryty_udaj in ('FA / Bestell', '>Vrstva<', '>Povrch<', 'SKRYTA-FA', 'L-1001', 'P-1001'):
+            self.assertNotIn(skryty_udaj, html)
         self.assertIn('Hmotnost vrutu (g)', html)
         self.assertIn('rowspan="2">8,98</td>', skupiny[0])
         self.assertIn('rowspan="2">—</td>', skupiny[1])

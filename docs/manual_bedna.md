@@ -200,20 +200,41 @@ Jediná nevyhovující bedna odmítne celý výběr bez zápisu odeslání nebo 
 Hlášení o chybějícím uvolnění nebo potvrzení měření uvede čísla beden.
 Uvolněná kontrola se znovu nepřehodnocuje podle pozdější změny zákaznických limitů.
 
+Číslo je složené ze zkratky zinkovny v Odběratelích, roku z data odeslání a
+pořadí závozu k dané zinkovně v tomto roce. Například `CVP-2026-0001` se tiskne
+na dokladu a používá se v názvu souboru `dodaci_list_CVP-2026-0001.pdf`. Do
+pořadí se počítají i dříve evidované závozy k téže zinkovně v témže roce.
+
 Po uložení se otevře PDF. Jestliže se vytvoření PDF nepodaří, otevře se detail
 uloženého odeslání, odkud můžete tisk zopakovat. PDF si při odeslání uložte do
 svého adresáře. V **Logistika → Odeslání do zinkovny** dohledáte odeslání podle
 čísla DL, zinkovny, čísla bedny nebo artiklu. **Vytisknout dodací list** použije
 uložené údaje o odesílateli, zinkovně a položkách i po návratu beden nebo pozdější
-opravě zdrojových údajů. Opakovaný tisk používá aktuální tiskovou šablonu.
+opravě zdrojových údajů. Akce ze seznamu otevře PDF v nové kartě. Opakovaný tisk
+používá aktuální tiskovou šablonu.
 
-V PDF odděluje jednotlivé zakázky linka. Artikl, popis, rozměr, vrstva, povrch
-a hmotnost jednoho vrutu mají společnou buňku přes řádky všech beden zakázky.
+#### Oprava závozu před odjezdem
+
+- **Přidání beden.** V **Bednách** pod filtrem **Zinkovat** vyberte bedny a spusťte
+  **Přidat bedny k odeslání do zinkovny**. Vyberte závoz podle čísla DL, zinkovny
+  a data. Platí stejné kontroly jako při novém odeslání. Potvrzením se bedny
+  přidají na dodací list a přejdou na **V zinkovně**.
+- **Odebrání beden.** V detailu **Odeslání do zinkovny** vyberte položky a
+  potvrďte **Odebrat vybrané bedny a vrátit na Zinkovat**. Odebrané bedny se
+  vrátí na **Zinkovat** a zmizí z dodacího listu. Při odebrání poslední bedny
+  zůstane číslo závozu k dispozici pro další doplnění. Tisk je dostupný po přidání bedny.
+
+Obě akce slouží k opravě před odjezdem. Aplikace ověří, že stávající bedny
+jsou stále vedené **V zinkovně** v tomto odeslání. Změnu položek, stavů a historie
+uloží společně. Po opravě vytiskněte dodací list se stejným číslem a aktualizovaným
+obsahem. Pro skutečný návrat ze zinkovny použijte **Pozinkováno**.
+
+V PDF odděluje jednotlivé zakázky linka. Artikl, popis a rozměr jsou na každém
+řádku bedny. Hmotnost jednoho vrutu má společnou buňku přes řádky beden zakázky.
 Hmotnost vrutu se vypočítá jako součet netto hmotností dělený součtem kusů
 za zakázku a zobrazí se v gramech na dvě desetinná místa. Pokud u některé bedny
 chybí hmotnost nebo je počet kusů nulový či nezadaný, vytiskne se v tomto
-sloupci pomlčka. Nevyplněná vrstva a povrch mají prázdné buňky. Položka bez
-vazby na původní zakázku tvoří vlastní skupinu.
+sloupci pomlčka. Položka bez vazby na původní zakázku tvoří vlastní skupinu.
 
 Pro starší odeslání bez uloženého dokladu a pro pracovní seznam beden je pod
 filtrem **V zinkovně** dostupné **Exportovat seznam beden v zinkovně (CSV)**.
@@ -335,6 +356,7 @@ Zinkování:
 
 - Změna na `ZINKOVAT`, `POZINKOVÁNO`, `UVOLNĚNO`.
 - **Odeslat do zinkovny a vystavit dodací list**.
+- **Přidat bedny k odeslání do zinkovny**.
 - **Exportovat seznam beden v zinkovně (CSV)**.
 
 Expedice:
@@ -358,7 +380,7 @@ bedny také při těchto operacích:
 
 - návrat z K navezení, Navezeno nebo rozpracovanosti do Přijato,
 - hromadné označení K expedici,
-- odeslání do zinkovny s vazbou na číslo vydaného dodacího listu,
+- odeslání do zinkovny i přidání nebo odebrání beden s číslem dodacího listu,
 - vrácení zakázky z expedice, včetně případného přesunu beden do původní zakázky,
 - přesun mezi skladovými pozicemi šipkami v přehledu K navezení.
 

@@ -62,9 +62,14 @@ from .services.vanta_probe_service import probe_vanta_exports
 from .services.history_service import history_transitions_to_qs, update_queryset_with_history
 from .services.atypicky_prubeh_service import prevest_na_atypicky_prubeh
 from .services.pozice_beden_service import get_bedny_podle_pozice
-from .services.zinkovani_service import overit_bedny_pro_zinkovani, ulozit_odeslani_do_zinkovny
+from .services.zinkovani_service import (
+    overit_bedny_pro_zinkovani, pridat_bedny_k_odeslani_do_zinkovny, ulozit_odeslani_do_zinkovny,
+)
 from django.urls import reverse
-from .forms import VyberKamionVydejForm, OdberatelForm, KNavezeniForm, NavezenoForm, SarzeKrokActionInitForm, OdeslaniDoZinkovnyForm
+from .forms import (
+    VyberKamionVydejForm, OdberatelForm, KNavezeniForm, NavezenoForm, SarzeKrokActionInitForm,
+    OdeslaniDoZinkovnyForm, PridatBednyKOdeslaniDoZinkovnyForm,
+)
 from .choices import (
     KamionChoice,
     StavBednyChoice,
@@ -2383,14 +2388,35 @@ def oznacit_otryskana_action(modeladmin, request, queryset):
     return None
 
 
+def _vyber_beden_pro_zinkovani(modeladmin, request, queryset):
+    ids = set(queryset.values_list('pk', flat=True))
+    if not ids or (
+        'apply' in request.POST and {str(pk) for pk in ids} != set(request.POST.getlist(helpers.ACTION_CHECKBOX_NAME))
+    ):
+        modeladmin.message_user(request, 'Výběr beden se změnil. Obnovte seznam a vyberte bedny znovu.', level=messages.ERROR)
+        return None
+    return ids
+
+
+def _formular_odeslani_do_zinkovny(modeladmin, request, queryset, form, *, action, title, submit_label):
+    return TemplateResponse(request, 'admin/bedna/odeslat_do_zinkovny.html', {
+        **modeladmin.admin_site.each_context(request),
+        'title': title,
+        'opts': modeladmin.model._meta,
+        'form': form,
+        'bedny': queryset.select_related('zakazka').order_by('zakazka_id', 'pk').distinct(),
+        'action': action,
+        'action_checkbox_name': helpers.ACTION_CHECKBOX_NAME,
+        'changelist_url': request.get_full_path(),
+        'submit_label': submit_label,
+    })
+
+
 @admin.action(description='Odeslat do zinkovny a vystavit dodací list', permissions=('change',))
 def odeslat_na_zinkovani_action(modeladmin, request, queryset):
     potvrzeno = 'apply' in request.POST
-    ids = set(queryset.values_list('pk', flat=True))
-    if not ids or (
-        potvrzeno and {str(pk) for pk in ids} != set(request.POST.getlist(helpers.ACTION_CHECKBOX_NAME))
-    ):
-        modeladmin.message_user(request, 'Výběr beden se změnil. Obnovte seznam a vyberte bedny znovu.', level=messages.ERROR)
+    ids = _vyber_beden_pro_zinkovani(modeladmin, request, queryset)
+    if ids is None:
         return None
 
     form = OdeslaniDoZinkovnyForm(request.POST if potvrzeno else None)
@@ -2410,15 +2436,41 @@ def odeslat_na_zinkovani_action(modeladmin, request, queryset):
         modeladmin.message_user(request, str(exc), level=messages.ERROR)
         return None
 
-    return TemplateResponse(request, 'admin/bedna/odeslat_do_zinkovny.html', {
-        **modeladmin.admin_site.each_context(request),
-        'title': 'Odeslat do zinkovny',
-        'opts': modeladmin.model._meta,
-        'form': form,
-        'bedny': queryset.select_related('zakazka').order_by('zakazka_id', 'pk').distinct(),
-        'action_checkbox_name': helpers.ACTION_CHECKBOX_NAME,
-        'changelist_url': request.get_full_path(),
-    })
+    return _formular_odeslani_do_zinkovny(
+        modeladmin, request, queryset, form, action=odeslat_na_zinkovani_action.__name__,
+        title='Odeslat do zinkovny', submit_label='Potvrdit odeslání a otevřít PDF',
+    )
+
+
+@admin.action(description='Přidat bedny k odeslání do zinkovny', permissions=('change',))
+def pridat_bedny_k_odeslani_do_zinkovny_action(modeladmin, request, queryset):
+    potvrzeno = 'apply' in request.POST
+    ids = _vyber_beden_pro_zinkovani(modeladmin, request, queryset)
+    if ids is None:
+        return None
+
+    form = PridatBednyKOdeslaniDoZinkovnyForm(request.POST if potvrzeno else None)
+    try:
+        if potvrzeno and form.is_valid():
+            odeslani = pridat_bedny_k_odeslani_do_zinkovny(
+                odeslani_id=form.cleaned_data['odeslani'].pk, ids=ids, uzivatel=request.user,
+            )
+            modeladmin.message_user(
+                request, f'Dodací list {odeslani.cislo_dl} byl upraven. Přidáno beden: {len(ids)}.', level=messages.SUCCESS,
+            )
+            return redirect('admin:orders_odeslanidozinkovny_change', odeslani.pk)
+        if not potvrzeno:
+            overit_bedny_pro_zinkovani(queryset)
+            if not form.fields['odeslani'].queryset.exists():
+                raise ServiceValidationError('V přehledu není žádné odeslání, které lze doplnit.')
+    except ServiceValidationError as exc:
+        modeladmin.message_user(request, str(exc), level=messages.ERROR)
+        return None
+
+    return _formular_odeslani_do_zinkovny(
+        modeladmin, request, queryset, form, action=pridat_bedny_k_odeslani_do_zinkovny_action.__name__,
+        title='Přidat bedny k odeslání do zinkovny', submit_label='Přidat vybrané bedny',
+    )
 
 
 @admin.action(description='Exportovat seznam beden v zinkovně (CSV)', permissions=('change',))
@@ -2481,62 +2533,46 @@ def oznacit_k_zinkovani_action(modeladmin, request, queryset):
 
 @admin.action(description="Změna stavu zinkování na POZINKOVÁNO", permissions=('change',))
 def oznacit_po_zinkovani_action(modeladmin, request, queryset):
-    """
-    Změní stav zinkování vybraných beden z V ZINKOVNĚ na POZINKOVANO.
-    """
-    if _abort_if_paused_bedny(modeladmin, request, queryset, "Změna stavu zinkování na POZINKOVÁNO"):
-        return None
+    return _zmenit_stav_po_zinkovani(
+        modeladmin, request, queryset, puvodni_stavy=(ZinkovaniChoice.V_ZINKOVNE,),
+        novy_stav=ZinkovaniChoice.POZINKOVANO,
+    )
 
-    # kontrola, zda jsou všechny bedny v querysetu ve stavu V ZINKOVNĚ
-    if queryset.exclude(zinkovat=ZinkovaniChoice.V_ZINKOVNE).exists():
-        logger.info(f"Uživatel {request.user} se pokusil změnit stav zinkování na POZINKOVANO, ale některé bedny nejsou ve stavu V ZINKOVNĚ.")
-        modeladmin.message_user(request, "Některé vybrané bedny nejsou ve stavu V ZINKOVNĚ.", level=messages.ERROR)
-        return None
-    
-    # kontrola, zda jsou všechny bedny mimo stav_bedny K_EXPEDICI a EXPEDOVANO
-    if queryset.filter(stav_bedny__in=[StavBednyChoice.K_EXPEDICI, StavBednyChoice.EXPEDOVANO]).exists():
-        logger.info(f"Uživatel {request.user} se pokusil změnit stav zinkování na POZINKOVANO, ale některé bedny jsou ve stavu K_EXPEDICI nebo EXPEDOVANO.")
-        modeladmin.message_user(request, "Některé vybrané bedny jsou ve stavu K_EXPEDICI nebo EXPEDOVANO.", level=messages.ERROR)
-        return None
-
-    with transaction.atomic():
-        for bedna in queryset:
-            if bedna.zinkovat == ZinkovaniChoice.V_ZINKOVNE:
-                bedna.zinkovat = ZinkovaniChoice.POZINKOVANO
-                bedna.save()
-
-    modeladmin.message_user(request, f"Změněno: {queryset.count()} beden.", level=messages.SUCCESS)
-    logger.info(f"Uživatel {request.user} změnil stav zinkování na POZINKOVANO u {queryset.count()} beden.")
-    return None
 
 @admin.action(description="Změna stavu zinkování na UVOLNĚNO", permissions=('change',))
 def oznacit_uvolneno_action(modeladmin, request, queryset):
-    """
-    Změní stav zinkování vybraných beden z V ZINKOVNĚ a POZINKOVANO na UVOLNENO.
-    """
-    if _abort_if_paused_bedny(modeladmin, request, queryset, "Změna stavu zinkování na UVOLNĚNO"):
-        return None
+    return _zmenit_stav_po_zinkovani(
+        modeladmin, request, queryset,
+        puvodni_stavy=(ZinkovaniChoice.V_ZINKOVNE, ZinkovaniChoice.POZINKOVANO), novy_stav=ZinkovaniChoice.UVOLNENO,
+    )
 
-    # kontrola, zda jsou všechny bedny v querysetu ve stavu V ZINKOVNĚ a POZINKOVANO
-    if queryset.exclude(zinkovat__in=[ZinkovaniChoice.V_ZINKOVNE, ZinkovaniChoice.POZINKOVANO]).exists():
-        logger.info(f"Uživatel {request.user} se pokusil změnit stav zinkování na UVOLNĚNO, ale některé bedny nejsou ve stavu V ZINKOVNĚ nebo POZINKOVANO.")
-        modeladmin.message_user(request, "Některé vybrané bedny nejsou ve stavu V ZINKOVNĚ nebo POZINKOVANO.", level=messages.ERROR)
-        return None
 
-    # kontrola, zda jsou všechny bedny mimo stav_bedny K_EXPEDICI a EXPEDOVANO
-    if queryset.filter(stav_bedny__in=[StavBednyChoice.K_EXPEDICI, StavBednyChoice.EXPEDOVANO]).exists():
-        logger.info(f"Uživatel {request.user} se pokusil změnit stav zinkování na UVOLNĚNO, ale některé bedny jsou ve stavu K_EXPEDICI nebo EXPEDOVANO.")
-        modeladmin.message_user(request, "Některé vybrané bedny jsou ve stavu K_EXPEDICI nebo EXPEDOVANO.", level=messages.ERROR)
+def _zmenit_stav_po_zinkovani(modeladmin, request, queryset, *, puvodni_stavy, novy_stav):
+    ids = set(queryset.values_list('pk', flat=True))
+    if not ids:
         return None
 
     with transaction.atomic():
-        for bedna in queryset:
-            if bedna.zinkovat in [ZinkovaniChoice.V_ZINKOVNE, ZinkovaniChoice.POZINKOVANO]:
-                bedna.zinkovat = ZinkovaniChoice.UVOLNENO
-                bedna.save()
+        zamceny_vyber = Bedna.objects.select_for_update(of=('self',)).filter(pk__in=ids).order_by('pk')
+        bedny = list(zamceny_vyber)
+        if len(bedny) != len(ids):
+            modeladmin.message_user(request, 'Výběr beden se změnil. Obnovte seznam a vyberte bedny znovu.', level=messages.ERROR)
+            return None
+        if _abort_if_paused_bedny(modeladmin, request, zamceny_vyber, f'Změna stavu zinkování na {novy_stav.label}'):
+            return None
+        if any(bedna.zinkovat not in puvodni_stavy for bedna in bedny):
+            popis = ' nebo '.join(stav.label.upper() for stav in puvodni_stavy)
+            modeladmin.message_user(request, f'Některé vybrané bedny nejsou ve stavu {popis}.', level=messages.ERROR)
+            return None
+        if any(bedna.stav_bedny in (StavBednyChoice.K_EXPEDICI, StavBednyChoice.EXPEDOVANO) for bedna in bedny):
+            modeladmin.message_user(request, 'Některé vybrané bedny jsou ve stavu K_EXPEDICI nebo EXPEDOVANO.', level=messages.ERROR)
+            return None
+        for bedna in bedny:
+            bedna.zinkovat = novy_stav
+            bedna.save()
 
-    modeladmin.message_user(request, f"Změněno: {queryset.count()} beden.", level=messages.SUCCESS)
-    logger.info(f"Uživatel {request.user} změnil stav zinkování na UVOLNĚNO u {queryset.count()} beden.")
+    modeladmin.message_user(request, f'Změněno: {len(bedny)} beden.', level=messages.SUCCESS)
+    logger.info('Uživatel %s změnil stav zinkování na %s u %s beden.', request.user, novy_stav.label, len(bedny))
     return None
 
 

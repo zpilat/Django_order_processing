@@ -19,7 +19,7 @@ from django.db.models.deletion import ProtectedError
 from django.http import JsonResponse, HttpResponseRedirect
 from django.utils import timezone
 from django.utils.formats import number_format
-from django.views.decorators.http import require_safe
+from django.views.decorators.http import require_POST, require_safe
 from datetime import datetime
 from functools import partial
 
@@ -43,8 +43,9 @@ from .models import (
     KontrolaBedny, MereniBedny, ZaznamNeshody, OdeslaniDoZinkovny,
 )
 from .services.evidence_neshod_service import snapshot_zkousky_pro_zobrazeni
+from .services.exceptions import ServiceValidationError
 from .services.kontrolori_prehled_service import RUCNI_ZKONTROLOVANO_REASON
-from .services.zinkovani_service import tisk_dl_zinkovny
+from .services.zinkovani_service import odebrat_bedny_z_odeslani_do_zinkovny, opravitelna_odeslani_do_zinkovny, tisk_dl_zinkovny
 from .actions import (
     expedice_zakazek_action, import_kamionu_action, import_chemickych_mereni_action, tisk_karet_beden_action, tisk_karet_beden_zakazek_action,
     tisk_karet_beden_kamionu_action, tisk_karet_bedny_a_kontroly_kamionu_action, tisk_dodaciho_listu_kamionu_action, vratit_zakazky_z_expedice_action, expedice_zakazek_kamion_action,
@@ -59,6 +60,7 @@ from .actions import (
     oznacit_do_zpracovani_action, oznacit_zakaleno_action, oznacit_k_expedici_action, oznacit_rovna_action,
     oznacit_kriva_action, oznacit_kouleni_action, oznacit_rovna_se_action, oznacit_vyrovnana_action, oznacit_cista_action, oznacit_spinava_action,
     oznacit_otryskana_action, odeslat_na_zinkovani_action, export_na_zinkovani_action, oznacit_k_zinkovani_action, oznacit_po_zinkovani_action,
+    pridat_bedny_k_odeslani_do_zinkovny_action,
     oznacit_uvolneno_action, prijmout_kamion_action, prijmout_zakazku_action, prijmout_bedny_action,
     export_bedny_to_csv_customer_action, export_bedny_dl_action, tisk_rozpracovanost_action, tisk_prehledu_zakazek_kamionu_action, expedice_beden_action,
     expedice_beden_kamion_action, uvolnit_pozastavene_bedny_action, oznacit_nefakturovat_action,
@@ -3042,6 +3044,7 @@ class BednaAdmin(HistoryViewOnlyAdmin):
         oznacit_rovna_action, oznacit_kriva_action, oznacit_kouleni_action, oznacit_rovna_se_action, oznacit_vyrovnana_action,
         oznacit_cista_action, oznacit_spinava_action, oznacit_otryskana_action,
         oznacit_k_zinkovani_action, oznacit_po_zinkovani_action, oznacit_uvolneno_action, odeslat_na_zinkovani_action, export_na_zinkovani_action,
+        pridat_bedny_k_odeslani_do_zinkovny_action,
         prijmout_bedny_action, expedice_beden_action, expedice_beden_kamion_action, uvolnit_pozastavene_bedny_action, oznacit_nefakturovat_action,
     ]
     form = BednaAdminForm
@@ -4389,7 +4392,7 @@ class BednaAdmin(HistoryViewOnlyAdmin):
             zruší se akce oznacit_prijato_navezeno_action.
         Pokud není aktivní filtr zinkování odpovídající definici akce, akce se skryje:
             - oznacit_k_zinkovani_action je viditelná jen při filtru zinkovani NEZADANO nebo NEZINKOVAT.
-            - odeslat_na_zinkovani_action je viditelná jen při filtru zinkovani ZINKOVAT.
+            - odeslání a přidání k odeslání jsou viditelné jen při filtru zinkovani ZINKOVAT.
             - export_na_zinkovani_action a oznacit_po_zinkovani_action jsou viditelné jen při filtru zinkovani V ZINKOVNĚ.
             - oznacit_uvolneno_action je viditelná jen při filtru zinkovani V ZINKOVNĚ nebo POZINKOVANO.
         """
@@ -4479,7 +4482,7 @@ class BednaAdmin(HistoryViewOnlyAdmin):
                 ]
             if zinkovani_filter != ZinkovaniChoice.ZINKOVAT:
                 actions_to_remove += [
-                    'odeslat_na_zinkovani_action',
+                    'odeslat_na_zinkovani_action', 'pridat_bedny_k_odeslani_do_zinkovny_action',
                 ]
             if zinkovani_filter != ZinkovaniChoice.V_ZINKOVNE:
                 actions_to_remove += [
@@ -4550,6 +4553,7 @@ class BednaAdmin(HistoryViewOnlyAdmin):
             'expedice_beden_kamion_action': 'Expedice',
             'oznacit_k_zinkovani_action': 'Zinkování',
             'odeslat_na_zinkovani_action': 'Zinkování',
+            'pridat_bedny_k_odeslani_do_zinkovny_action': 'Zinkování',
             'export_na_zinkovani_action': 'Zinkování',
             'oznacit_po_zinkovani_action': 'Zinkování',
             'oznacit_uvolneno_action': 'Zinkování',
@@ -5042,6 +5046,9 @@ class OdeslaniDoZinkovnyAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     fields = ('cislo_dl', 'datum', 'zinkovna_nazev', 'poznamka', 'vytvoril', 'vytvoreno')
     actions = ('vytisknout_dodaci_list',)
 
+    class Media:
+        js = ('orders/js/admin_actions_target_blank.js',)
+
     def has_view_permission(self, request, obj=None):
         return request.user.has_perm('orders.view_odeslanidozinkovny') or request.user.has_perm('orders.change_bedna')
 
@@ -5052,11 +5059,18 @@ class OdeslaniDoZinkovnyAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
         return [
             path('<int:pk>/dodaci-list/', self.admin_site.admin_view(require_safe(self.tisk_dl_view)),
                  name='orders_odeslanidozinkovny_tisk_dl'),
+            path('<int:pk>/odebrat-bedny/', self.admin_site.admin_view(require_POST(self.odebrat_bedny_view)),
+                 name='orders_odeslanidozinkovny_odebrat_bedny'),
         ] + super().get_urls()
 
     def render_change_form(self, request, context, add=False, change=False, form_url='', obj=None):
         if obj is not None:
-            context['polozky'] = obj.polozky.all()
+            polozky = list(obj.polozky.all())
+            context['polozky'] = polozky
+            context['lze_odebrat_bedny'] = (
+                bool(polozky) and request.user.has_perm('orders.change_bedna')
+                and opravitelna_odeslani_do_zinkovny().filter(pk=obj.pk).exists()
+            )
         return super().render_change_form(request, context, add, change, form_url, obj)
 
     @admin.display(description='Beden', ordering='_pocet_beden')
@@ -5076,19 +5090,35 @@ class OdeslaniDoZinkovnyAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
             return None
         return redirect('admin:orders_odeslanidozinkovny_tisk_dl', ids[0])
 
+    def odebrat_bedny_view(self, request, pk):
+        if not request.user.has_perm('orders.change_bedna'):
+            raise PermissionDenied
+        try:
+            polozky_ids = {int(value) for value in request.POST.getlist('polozky')}
+            pocet = odebrat_bedny_z_odeslani_do_zinkovny(odeslani_id=pk, polozky_ids=polozky_ids, uzivatel=request.user)
+        except ValueError:
+            self.message_user(request, 'Výběr beden není platný.', level=messages.ERROR)
+        except ServiceValidationError as exc:
+            self.message_user(request, str(exc), level=messages.ERROR)
+        else:
+            self.message_user(request, f'Počet beden vrácených na Zinkovat: {pocet}.', level=messages.SUCCESS)
+        return redirect('admin:orders_odeslanidozinkovny_change', pk)
+
     def tisk_dl_view(self, request, pk):
         if not self.has_view_permission(request):
             raise PermissionDenied
         odeslani = get_object_or_404(OdeslaniDoZinkovny, pk=pk)
         try:
             return tisk_dl_zinkovny(odeslani)
+        except ServiceValidationError as exc:
+            self.message_user(request, str(exc), level=messages.ERROR)
         except Exception:
             logger.exception('Nepodařilo se vytvořit PDF pro odeslání do zinkovny %s.', odeslani.cislo_dl)
             self.message_user(
                 request, 'PDF se nepodařilo vytvořit. Odeslání je uložené a dodací list můžete vytisknout znovu.',
                 level=messages.ERROR,
             )
-            return redirect('admin:orders_odeslanidozinkovny_change', pk)
+        return redirect('admin:orders_odeslanidozinkovny_change', pk)
 
 
 @admin.register(Odberatel)

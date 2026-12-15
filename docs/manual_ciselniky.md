@@ -136,6 +136,9 @@ Stejnou firmu lze použít také jako běžného odběratele při expedici zaji�
 zákazníkem. Dodací list do zinkovny používá adresu uloženou při odeslání. Viz
 [postup odeslání](manual_bedna.md#44-zinkování-v-zinkovně).
 
+Zkratka odběratele tvoří začátek čísla dodacího listu do zinkovny, například
+`CVP` v čísle `CVP-2026-0001`.
+
 ### Skladové pozice
 
 V **Pozicích** zkontrolujte kapacitu a aktuální obsazenost. Kód je jedinečné písmeno A–Z. Současná administrace jej nabízí pouze pro čtení i ve formuláři přidání; založení nové pozice nebo změnu kódu řešte se správcem jako řízené doplnění číselníku. U existující pozice lze upravit kapacitu. Její snížení samo nepřesune uložené bedny.
