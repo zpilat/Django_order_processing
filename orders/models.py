@@ -548,7 +548,7 @@ class TypZinkovani(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.popis} · min. {self.min_tloustka} µm'
+        return f'{self.popis} · min. {self.min_tloustka:.0f} µm'
 
 
 class Predpis(models.Model):

@@ -128,7 +128,7 @@ Pokud základní cenu nenajde žádný záznam nebo vyhovuje více záznamů, v�
 ### Typy a nákupní ceny zinkování
 
 1. V **Číselníky → Typy zinkování** založte typ s popisem, minimální tloušťkou
-   v µm a případnou poznámkou.
+   v µm a případnou poznámkou. V názvu typu se tloušťka zobrazuje v celých µm.
 2. Pod typem zadejte nákupní sazby v **EUR/kg netto**. Pro každou zinkovnu
    můžete zadat vlastní pásma. Dolní hranice v mm je včetně a horní je vyjma.
    Prázdná horní hranice označuje pásmo bez horního omezení. Pásma jedné

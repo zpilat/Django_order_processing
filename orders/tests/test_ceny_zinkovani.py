@@ -12,6 +12,11 @@ from orders.models import CenaZinkovani, Odberatel, Predpis, TypZinkovani
 
 
 class CenyZinkovaniTests(SimpleTestCase):
+    def test_nazev_typu_zobrazuje_tloustku_v_celych_mikronech(self):
+        typ = TypZinkovani(popis='Zn', min_tloustka=Decimal('8.60'))
+        self.assertEqual(str(typ), 'Zn · min. 9 µm')
+        self.assertEqual(typ.min_tloustka, Decimal('8.60'))
+
     def test_navazujici_pasma_a_ruzna_pasma_podle_zinkovny(self):
         CenaZinkovaniInlineFormSet.overit_pasma([
             (1, Decimal('300'), None),
