@@ -19,7 +19,7 @@ from django.db.models.deletion import ProtectedError
 from django.http import JsonResponse, HttpResponseRedirect
 from django.utils import timezone
 from django.utils.formats import number_format
-from django.views.decorators.http import require_POST, require_safe
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
 from datetime import datetime
 from functools import partial
 
@@ -45,6 +45,7 @@ from .models import (
 from .services.evidence_neshod_service import snapshot_zkousky_pro_zobrazeni
 from .services.exceptions import ServiceValidationError
 from .services.kontrolori_prehled_service import RUCNI_ZKONTROLOVANO_REASON
+from .services.objednavka_zinkovny_service import overit_objednavku_zinkovny, tisk_objednavky_zinkovny
 from .services.zinkovani_service import odebrat_bedny_z_odeslani_do_zinkovny, opravitelna_odeslani_do_zinkovny, tisk_dl_zinkovny
 from .actions import (
     expedice_zakazek_action, import_kamionu_action, import_chemickych_mereni_action, tisk_karet_beden_action, tisk_karet_beden_zakazek_action,
@@ -88,6 +89,7 @@ from .forms import (
     BednaChangeListForm,
     CenaZinkovaniForm,
     CenaZinkovaniInlineFormSet,
+    ObjednavkaZinkovnyForm,
     ImportZakazekForm,
     ZakazkaInlineForm,
     ZakazkaAdminForm,
@@ -5079,13 +5081,18 @@ class OdeslaniDoZinkovnyAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     list_select_related = ('vytvoril',)
     search_fields = ('cislo_dl', 'zinkovna_nazev', '=polozky__cislo_bedny', 'polozky__artikl')
     fields = ('cislo_dl', 'datum', 'zinkovna_nazev', 'poznamka', 'vytvoril', 'vytvoreno')
-    actions = ('vytisknout_dodaci_list',)
+    actions = ('vytisknout_dodaci_list', 'vytisknout_objednavku')
 
     class Media:
         js = ('orders/js/admin_actions_target_blank.js',)
 
     def has_view_permission(self, request, obj=None):
         return request.user.has_perm('orders.view_odeslanidozinkovny') or request.user.has_perm('orders.change_bedna')
+
+    def has_objednavka_permission(self, request):
+        return self.has_view_permission(request) and (
+            request.user.has_perm('orders.view_cenazinkovani') or request.user.has_perm('orders.change_cenazinkovani')
+        )
 
     def get_queryset(self, request):
         return super().get_queryset(request).annotate(_pocet_beden=Count('polozky', distinct=True))
@@ -5094,6 +5101,8 @@ class OdeslaniDoZinkovnyAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
         return [
             path('<int:pk>/dodaci-list/', self.admin_site.admin_view(require_safe(self.tisk_dl_view)),
                  name='orders_odeslanidozinkovny_tisk_dl'),
+            path('<int:pk>/objednavka/', self.admin_site.admin_view(require_http_methods(('GET', 'POST'))(self.objednavka_view)),
+                 name='orders_odeslanidozinkovny_objednavka'),
             path('<int:pk>/odebrat-bedny/', self.admin_site.admin_view(require_POST(self.odebrat_bedny_view)),
                  name='orders_odeslanidozinkovny_odebrat_bedny'),
         ] + super().get_urls()
@@ -5124,6 +5133,36 @@ class OdeslaniDoZinkovnyAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
             self.message_user(request, 'Pro tisk dodacího listu vyberte právě jedno odeslání.', level=messages.ERROR)
             return None
         return redirect('admin:orders_odeslanidozinkovny_tisk_dl', ids[0])
+
+    @admin.action(description='Vytisknout objednávku', permissions=('objednavka',))
+    def vytisknout_objednavku(self, request, queryset):
+        ids = list(queryset.values_list('pk', flat=True)[:2])
+        if len(ids) != 1:
+            self.message_user(request, 'Pro tisk objednávky vyberte právě jedno odeslání.', level=messages.ERROR)
+            return None
+        return redirect('admin:orders_odeslanidozinkovny_objednavka', ids[0])
+
+    def objednavka_view(self, request, pk):
+        if not self.has_objednavka_permission(request):
+            raise PermissionDenied
+        odeslani = get_object_or_404(OdeslaniDoZinkovny, pk=pk)
+        ocenene, chyby_odeslani, chyby_polozek = overit_objednavku_zinkovny(odeslani)
+        form = ObjednavkaZinkovnyForm(request.POST if request.method == 'POST' else None)
+        if not chyby_odeslani and not chyby_polozek and form.is_valid():
+            try:
+                return tisk_objednavky_zinkovny(odeslani, ocenene, request.user, **form.cleaned_data)
+            except Exception:
+                logger.exception('Nepodařilo se vytvořit PDF objednávky zinkování %s.', odeslani.cislo_dl)
+                form.add_error(None, 'PDF objednávky se nepodařilo vytvořit. Zkuste tisk znovu.')
+        return render(request, 'admin/orders/odeslanidozinkovny/objednavka.html', {
+            **self.admin_site.each_context(request),
+            'opts': self.model._meta,
+            'title': f'Objednávka {odeslani.cislo_dl}',
+            'odeslani': odeslani,
+            'chyby_odeslani': chyby_odeslani,
+            'chyby_polozek': chyby_polozek,
+            'form': form,
+        })
 
     def odebrat_bedny_view(self, request, pk):
         if not request.user.has_perm('orders.change_bedna'):

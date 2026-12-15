@@ -44,6 +44,7 @@ tmp/
 # Soubory obrázků
 *.png
 *.jpg
+!/orders/static/orders/img/hpm-heat.jpg
 *.jpeg
 *.gif
 

@@ -1,0 +1,63 @@
+{% extends "admin/base_site.html" %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">Úvod</a> &rsaquo;
+    <a href="{% url 'admin:orders_odeslanidozinkovny_changelist' %}">Odeslání do zinkovny</a> &rsaquo;
+    <a href="{% url 'admin:orders_odeslanidozinkovny_change' odeslani.pk %}">{{ odeslani.cislo_dl }}</a> &rsaquo;
+    Objednávka
+  </div>
+{% endblock %}
+
+{% block content %}
+  <p>Zinkovna: <strong>{{ odeslani.zinkovna_nazev }}</strong></p>
+  {% if chyby_odeslani or chyby_polozek %}
+    <p class="errornote">Před tiskem objednávky opravte následující údaje a spusťte kontrolu znovu.</p>
+    {% if chyby_odeslani %}
+      <ul class="errorlist">
+        {% for chyba in chyby_odeslani %}<li>{{ chyba }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+    {% if chyby_polozek %}
+      <div class="results">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Číslo bedny</th><th scope="col">Artikl</th><th scope="col">Rozměr (mm)</th>
+              <th scope="col">Předpis</th><th scope="col">Typ zinkování</th><th scope="col">Co chybí nebo je v rozporu</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for chyba in chyby_polozek %}
+              <tr>
+                <td>{{ chyba.polozka.cislo_bedny }}</td>
+                <td>{{ chyba.polozka.artikl }}</td>
+                <td>{{ chyba.polozka.prumer|floatformat:"-1" }} × {{ chyba.polozka.delka|floatformat:"-1" }}</td>
+                <td>
+                  {% if chyba.predpis and perms.orders.view_predpis or chyba.predpis and perms.orders.change_predpis %}
+                    <a href="{% url 'admin:orders_predpis_change' chyba.predpis.pk %}">{{ chyba.predpis.nazev }}</a>
+                  {% else %}{{ chyba.predpis.nazev }}{% endif %}
+                </td>
+                <td>
+                  {% if chyba.typ and perms.orders.view_typzinkovani or chyba.typ and perms.orders.change_typzinkovani %}
+                    <a href="{% url 'admin:orders_typzinkovani_change' chyba.typ.pk %}">{{ chyba.typ.popis }}</a>
+                  {% else %}{{ chyba.typ.popis }}{% endif %}
+                </td>
+                <td><ul>{{ chyba.zpravy|unordered_list }}</ul></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+    <p><a class="button" href="{% url 'admin:orders_odeslanidozinkovny_objednavka' odeslani.pk %}">Zkontrolovat znovu</a></p>
+  {% else %}
+    <form method="post">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <div class="submit-row">
+        <input type="submit" class="default" value="Vytisknout objednávku (PDF)">
+      </div>
+    </form>
+  {% endif %}
+{% endblock %}

@@ -35,6 +35,8 @@ Stejné oprávnění umožňuje zobrazit uložená odeslání a tisknout jejich 
 Pro samotné prohlížení a tisk lze přidělit `orders.view_odeslanidozinkovny`.
 Složení závozu se upravuje uvedenými akcemi. Hlavička odeslání je pouze pro čtení.
 Příznak zinkovny v číselníku se spravuje s běžnými právy pro Odběratele.
+**Vytisknout objednávku** navíc vyžaduje `orders.view_cenazinkovani` nebo
+`orders.change_cenazinkovani`, protože PDF obsahuje nákupní sazby.
 
 Pro číselník **Typy zinkování** a jeho nákupní sazby platí standardní oprávnění
 modelů `typzinkovani` a `cenazinkovani`. Typ zinkování na předpisu přiřazuje

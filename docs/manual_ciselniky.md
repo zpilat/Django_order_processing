@@ -142,10 +142,13 @@ včetně sazby a hranic pásma. Při první úpravě dříve založené sazby se
 zaznamená i stav těsně před úpravou. Přehled všech typů je v **Číselníky → Historie
 nákupních cen zinkování**.
 
-Ceník je určený pro tvorbu objednávek zinkovně podle aktuálních sazeb a pásem.
-Podkladem pro výpočet částky bude netto hmotnost z odeslání. Vystavené PDF si
-obsluha uloží do vlastního adresáře. Minimální tloušťka typu v µm je požadavek
-pro zinkovnu. Pro výstupní kontrolu se používají údaje o vrstvě v předpisu.
+Při [tisku objednávky](manual_bedna.md#objednávka-zinkování) se podle aktuálního
+typu z předpisu, zinkovny a uložené délky vrutu vybere sazba. Chybějící nebo
+překrývající se pásma zastaví tisk a objeví se v přehledu dotčených beden.
+Částka se vypočítá z netto hmotnosti uložené v odeslání. V PDF se vytiskne
+popis typu a poznámka v závorce. Pokud je třeba uvést minimální tloušťku nebo
+specifickou povrchovou úpravu, zapište ji do poznámky. Pro výstupní kontrolu se
+používají údaje o vrstvě v předpisu.
 
 ## 7. Odběratelé, pozice a pracoviště
 

@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', function () {
         'tisk_karet_bedny_a_kontroly_action',
         'tisk_dodaciho_listu_kamionu_action',
         'vytisknout_dodaci_list',
+        'vytisknout_objednavku',
         'tisk_proforma_faktury_kamionu_action',
         'tisk_karet_kontroly_kvality_action',
         'tisk_vyplnenych_karet_kontroly_kvality_action',

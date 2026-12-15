@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <title>Objednávka {{ odeslani.cislo_dl }}</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 15mm 15mm 18mm;
+      @bottom-left { content: string(cislo-objednavky); font: 9pt sans-serif; color: #48566b; }
+      @bottom-right { content: counter(page) " / " counter(pages); font: 9pt sans-serif; color: #48566b; }
+    }
+    body { margin: 0; color: #18243a; font: 9pt/1.35 "Liberation Sans", Arial, sans-serif; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14pt; padding-bottom: 9pt; }
+    .oddelovac { border: 0; margin: 9pt 0 14pt; break-after: avoid; }
+    header, .oddelovac { border-bottom: 2px solid #214290; }
+    h1 { font-size: 21pt; margin: 0 0 2pt; }
+    h2 { color: #214290; font-size: 10pt; margin: 0 0 3pt; }
+    p { margin: 0 0 4pt; }
+    .technologie { overflow-wrap: anywhere; }
+    .cislo-objednavky { string-set: cislo-objednavky content(); font-size: 12pt; }
+    .firma { color: #214290; font-size: 13pt; }
+    .logo { width: 43mm; height: auto; }
+    .udaje { display: flex; margin-bottom: 14pt; }
+    .udaje section { width: 50%; overflow-wrap: anywhere; }
+    address { font-style: normal; }
+    .polozky { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 8pt; }
+    .polozky th, .polozky td { padding: 4pt; border: 0.6pt solid #b7c1d0; text-align: center; vertical-align: middle; overflow-wrap: anywhere; }
+    .polozky th { background: #214290; color: #fff3a3; }
+    .polozky tbody tr { break-inside: avoid; }
+    .polozky .zacatek-zakazky td { border-top: 1.4pt solid #214290; }
+    .souhrn { display: flex; justify-content: space-between; padding: 6pt 8pt; background: #214290; color: #fff3a3; break-inside: avoid; }
+    .kontakty { display: flex; justify-content: space-between; gap: 12pt; margin-top: 16pt; break-inside: avoid; }
+    .kontakty section { width: 50%; overflow-wrap: anywhere; }
+    .pokyny { margin-top: 11pt; padding: 6pt 8pt; background: #fff5ca; break-inside: avoid; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Objednávka</h1>
+      <strong class="cislo-objednavky">{{ odeslani.cislo_dl }}</strong>
+    </div>
+    {% if logo_url %}
+      <img class="logo" src="{{ logo_url }}" alt="HPM HEAT">
+    {% else %}
+      <strong class="firma">{{ odeslani.odesilatel.nazev }}</strong>
+    {% endif %}
+  </header>
+
+  <div class="udaje">
+    {% with zinkovna=odeslani.zinkovna %}
+      <section>
+        <h2>Dodavatel</h2>
+        <address>
+          <strong>{{ odeslani.zinkovna_nazev }}</strong><br>
+          {% if zinkovna.adresa %}{{ zinkovna.adresa }}<br>{% endif %}
+          {% if zinkovna.psc or zinkovna.mesto %}{{ zinkovna.psc }} {{ zinkovna.mesto }}<br>{% endif %}
+          {% if zinkovna.stat or zinkovna.zkratka_statu %}{{ zinkovna.stat|default:zinkovna.zkratka_statu }}<br>{% endif %}
+          {% if zinkovna.kontaktni_osoba %}{{ zinkovna.kontaktni_osoba }}<br>{% endif %}
+          {% if zinkovna.email %}{{ zinkovna.email }}{% endif %}
+        </address>
+      </section>
+    {% endwith %}
+    <section>
+      <p>Datum objednávky <strong>{{ datum|date:"d. m. Y" }}</strong></p>
+      {% if dodaci_termin %}<p>Dodací termín <strong>{{ dodaci_termin|date:"d. m. Y" }}</strong></p>{% endif %}
+    </section>
+  </div>
+
+  <h2>Objednáváme</h2>
+  {% for skupina in skupiny %}
+    <p class="technologie">
+      Galvanický zinek podle {{ skupina.typ.popis }}{% if skupina.typ.poznamka %} ({{ skupina.typ.poznamka|linebreaksbr }}){% endif %}
+      {% if skupiny|length > 1 %}
+        {% with prvni=skupina.radky|first posledni=skupina.radky|last %}
+          · pol. {{ prvni.cislo }}{% if prvni.cislo != posledni.cislo %}–{{ posledni.cislo }}{% endif %}
+        {% endwith %}
+      {% endif %}
+    </p>
+  {% endfor %}
+  <p>Kluzný lak SurTec 522</p>
+  <p>Vystavení certifikátu 3.1 podle EN ISO 10204</p>
+  <hr class="oddelovac">
+  <table class="polozky">
+    <colgroup>
+      <col style="width: 5%"><col style="width: 8%"><col style="width: 8%"><col style="width: 17%">
+      <col style="width: 23%"><col style="width: 10%"><col style="width: 9%"><col style="width: 10%">
+      <col style="width: 10%">
+    </colgroup>
+    <thead>
+      <tr>
+        <th scope="col">Pol.</th>
+        <th scope="col">Bedna</th>
+        <th scope="col">Netto<br>(kg)</th>
+        <th scope="col">Označení dílů</th>
+        <th scope="col">Popis dílu</th>
+        <th scope="col">Rozměr (mm)</th>
+        <th scope="col">Váha<br>vrutu (g)</th>
+        <th scope="col">Sazba (EUR/kg)</th>
+        <th scope="col">Cena<br>(EUR)</th>
+      </tr>
+    </thead>
+    {% for skupina in skupiny %}
+      <tbody>
+        {% for radek in skupina.radky %}
+          <tr{% if radek.oddelit_zakazku %} class="zacatek-zakazky"{% endif %}>
+            <td>{{ radek.cislo }}</td>
+            <td>{{ radek.polozka.cislo_bedny|floatformat:"0u" }}</td>
+            <td>{{ radek.polozka.hmotnost|floatformat:"1g" }}</td>
+            <td>{{ radek.polozka.artikl }}</td>
+            <td>{{ radek.polozka.popis }}</td>
+            <td>{{ radek.polozka.prumer|floatformat:"-1" }} × {{ radek.polozka.delka|floatformat:"-1" }}</td>
+            <td>{{ radek.hmotnost_vrutu_g|floatformat:"2g" }}</td>
+            <td>{{ radek.sazba|floatformat:"2" }}</td>
+            <td>{{ radek.castka|floatformat:"2g" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    {% endfor %}
+  </table>
+  <div class="souhrn">
+    <strong>Celková netto hmotnost {{ netto_celkem|floatformat:"1g" }} kg</strong>
+    <strong>Celková cena {{ cena_celkem|floatformat:"2g" }} EUR</strong>
+  </div>
+
+  <div class="kontakty">
+    {% with firma=odeslani.odesilatel %}
+      <section>
+        <h2>Fakturační adresa</h2>
+        <address>
+          <strong>{{ firma.nazev }}</strong><br>
+          {{ firma.adresa }}<br>
+          {{ firma.psc }} {{ firma.mesto }}, {{ firma.stat }}<br>
+          IČO {{ firma.ico }} · DIČ 2021920274 · IČ DPH SK2021920274
+        </address>
+      </section>
+    {% endwith %}
+    <section>
+      <h2>Vystavil/a</h2>
+      <p>{{ vystavil }}{% if email %}<br>{{ email }}{% endif %}</p>
+    </section>
+  </div>
+  <div class="pokyny">
+    Fakturu prosím zašlete elektronicky na <strong>uctaren@hpmheat.eu</strong>.<br>
+    Certifikát 3.1 prosím zašlete elektronicky na <strong>kontrola@hpmheat.eu</strong>.
+  </div>
+</body>
+</html>

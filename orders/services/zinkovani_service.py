@@ -177,7 +177,7 @@ def odebrat_bedny_z_odeslani_do_zinkovny(*, odeslani_id, polozky_ids, uzivatel):
     return len(bedny_ids)
 
 
-def _hmotnost_vrutu_v_gramech(bedny):
+def hmotnost_vrutu_v_gramech(bedny):
     if any(bedna.hmotnost is None or not bedna.mnozstvi for bedna in bedny):
         return None
     return sum(bedna.hmotnost for bedna in bedny) * 1000 / sum(bedna.mnozstvi for bedna in bedny)
@@ -202,7 +202,7 @@ def tisk_dl_zinkovny(odeslani):
     html = render_to_string('orders/dodaci_list/dodaci_list_zinkovna.html', {
         'odeslani': odeslani,
         'zakazky': [
-            {'bedny': bedny, 'hmotnost_vrutu_g': _hmotnost_vrutu_v_gramech(bedny)} for bedny in skupiny.values()
+            {'bedny': bedny, 'hmotnost_vrutu_g': hmotnost_vrutu_v_gramech(bedny)} for bedny in skupiny.values()
         ],
         'soucty': {
             'bedny': len(polozky), 'netto': sum(hmotnosti) if hmotnosti else None,

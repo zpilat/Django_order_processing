@@ -240,6 +240,29 @@ Pro starší odeslání bez uloženého dokladu a pro pracovní seznam beden je 
 filtrem **V zinkovně** dostupné **Exportovat seznam beden v zinkovně (CSV)**.
 CSV se sestavuje z aktuálních údajů vybraných beden.
 
+#### Objednávka zinkování
+
+V **Logistika → Odeslání do zinkovny** označte jeden závoz a spusťte
+**Vytisknout objednávku**. V nové kartě se zkontrolují všechny bedny. Přehled
+uvede číslo bedny, artikl, rozměr a předpis, pokud chybí typ zinkování, sazba
+nebo jsou délková pásma nejednoznačná. Tisk vyžaduje také kladnou netto hmotnost
+a počet kusů. Po opravě údajů spusťte kontrolu znovu.
+
+Po úspěšné kontrole můžete zadat dodací termín a otevřít PDF. Objednávka má
+stejné číslo jako dodací list. Každá bedna má vlastní řádek s číslem bedny.
+Bedny stejné zakázky jsou u sebe a zakázky odděluje čára. Hmotnost vrutu
+v gramech vychází z netto hmotnosti a počtu kusů v bedně. Částka za bednu je
+její netto hmotnost krát sazba v EUR/kg, zaokrouhlená na centy. Sazba se v PDF
+zobrazuje na dvě desetinná místa. Pro výpočet se používá plná přesnost sazby
+z ceníku. Celková cena je součet částek za bedny. Pod nadpisem **Objednáváme** se
+nejprve uvádí typ zinkování s případnou poznámkou. Při více typech jsou u
+každého uvedena čísla příslušných položek. Následuje požadavek na kluzný lak
+SurTec 522 a certifikát 3.1.
+
+Údaje o zinkovně a položkách jsou z uloženého závozu. Typ zinkování se čte z
+předpisu zakázky, sazby a pásma z aktuálního ceníku zinkovny. Po změně sazby
+může nový tisk ukázat jinou částku. Vystavené PDF si uložte do svého adresáře.
+
 ### 4.5 Mazání bedny
 
 Smazat lze jen bednu ve stavu `NEPRIJATO`.

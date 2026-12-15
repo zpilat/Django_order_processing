@@ -776,6 +776,13 @@ class PridatBednyKOdeslaniDoZinkovnyForm(forms.Form):
         )
 
 
+class ObjednavkaZinkovnyForm(forms.Form):
+    dodaci_termin = forms.DateField(
+        label='Dodací termín', required=False, input_formats=['%Y-%m-%d'],
+        widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+    )
+
+
 class CenaZinkovaniForm(forms.ModelForm):
     class Meta:
         model = CenaZinkovani
