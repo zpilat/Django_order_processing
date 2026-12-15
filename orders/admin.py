@@ -3073,6 +3073,7 @@ class BednaAdmin(HistoryViewOnlyAdmin):
     search_fields = (
         'cislo_bedny',
         'behalter_nr',
+        'vyrobni_zakazka',
         'zakazka__artikl',
         'zakazka__popis',
         'zakazka__kamion_prijem__zakaznik__zkratka',
