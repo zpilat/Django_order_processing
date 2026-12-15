@@ -249,7 +249,8 @@ nebo jsou délková pásma nejednoznačná. Tisk vyžaduje také kladnou netto h
 a počet kusů. Po opravě údajů spusťte kontrolu znovu.
 
 Po úspěšné kontrole můžete zadat dodací termín a otevřít PDF. Objednávka má
-stejné číslo jako dodací list. Každá bedna má vlastní řádek s číslem bedny.
+stejné číslo jako dodací list. Každá bedna má vlastní řádek s číslem bedny a
+zkráceným popisem zakázky podle údajů uložených v odeslání.
 Bedny stejné zakázky jsou u sebe a zakázky odděluje čára. Hmotnost vrutu
 v gramech vychází z netto hmotnosti a počtu kusů v bedně. Částka za bednu je
 její netto hmotnost krát sazba v EUR/kg, zaokrouhlená na centy. Sazba se v PDF

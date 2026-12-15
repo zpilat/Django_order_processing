@@ -27,7 +27,7 @@ class ObjednavkaZinkovnyTests(ActionsBase):
     def polozka(self, cislo, *, zakazka=None, delka=100, netto=10, kusy=400):
         zakazka = zakazka or self.zakazka
         return self.odeslani.polozky.create(
-            zakazka=zakazka, cislo_bedny=cislo, artikl=zakazka.artikl, popis='Vrut',
+            zakazka=zakazka, cislo_bedny=cislo, artikl=zakazka.artikl, popis='Vrut 8x100',
             prumer=8, delka=delka, hmotnost=netto, mnozstvi=kusy,
         )
 
@@ -68,6 +68,8 @@ class ObjednavkaZinkovnyTests(ActionsBase):
             self.assertEqual(response['Content-Disposition'], 'inline; filename="objednavka_CVP-2026-0012.pdf"')
             html = tvorba_pdf.call_args.kwargs['string']
             self.assertEqual(html.count('<td>A1</td>'), 2)
+            self.assertEqual(html.count('<td>Vrut</td>'), 3)
+            self.assertNotIn('Vrut 8x100', html)
             self.assertEqual(html.count('<tr class="zacatek-zakazky">'), 1)
             self.assertLess(html.index('<td>321</td>'), html.index('<td>322</td>'))
             self.assertLess(html.index('<td>322</td>'), html.index('<tr class="zacatek-zakazky">'))

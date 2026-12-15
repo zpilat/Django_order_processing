@@ -700,6 +700,11 @@ class TypHlavy(models.Model):
         return reverse("admin:orders_typhlavy_change", args=[self.pk])  
 
 
+def _zkratit_popis_zakazky(popis):
+    match = re.match(r"^(.*?)(\s+\d+.*)?$", popis)
+    return match.group(1).strip() if match else popis
+
+
 class Zakazka(models.Model):
     kamion_prijem = models.ForeignKey(Kamion, on_delete=models.CASCADE, related_name='zakazky_prijem', verbose_name='Kamión příjem')
     kamion_vydej = models.ForeignKey(Kamion, on_delete=models.PROTECT, related_name='zakazky_vydej', verbose_name='Kamión výdej', null=True, blank=True)
@@ -783,8 +788,7 @@ class Zakazka(models.Model):
         """
         Vrátí vše do prvního výskytu čísla v popisu zakázky.
         """
-        match = re.match(r"^(.*?)(\s+\d+.*)?$", self.popis)
-        return match.group(1).strip() if match else self.popis
+        return _zkratit_popis_zakazky(self.popis)
 
     @property
     def cena_za_kg(self):
@@ -1861,6 +1865,10 @@ class PolozkaOdeslaniDoZinkovny(models.Model):
 
     def __str__(self):
         return str(self.cislo_bedny)
+
+    @property
+    def zkraceny_popis(self):
+        return _zkratit_popis_zakazky(self.popis)
 
 
 class KontrolaBedny(models.Model):
