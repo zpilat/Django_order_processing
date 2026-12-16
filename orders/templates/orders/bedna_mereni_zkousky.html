@@ -64,6 +64,11 @@
                 <button type="button" class="btn btn-outline-primary mt-2 d-none" id="add-measurement">+ Přidat hodnotu</button>
                 <div class="d-grid gap-2 mt-4">
                     <button type="submit" class="btn btn-primary scan-action-button">Uložit hodnoty</button>
+                    {% if dalsi_zkouska %}
+                        <button type="submit" name="action" value="save_and_continue" class="btn btn-outline-primary scan-action-button text-wrap">
+                            Uložit a přejít na <span class="d-inline-block">{% if dalsi_zkouska == 'vrstva' %}Vrstvu{% else %}{{ dalsi_zkouska.label }}{% endif %}</span>
+                        </button>
+                    {% endif %}
                     <a class="btn btn-outline-secondary scan-action-button d-flex align-items-center justify-content-center" href="{% url 'bedna_kontrola' bedna.cislo_bedny %}">Zpět na kontrolu bedny</a>
                 </div>
             </form>

@@ -308,9 +308,9 @@ class BaseMereniBednyFormSet(BaseFormSet):
             self.extra = min(first_entry_rows, self.max_num)
             field_limit = settings.DATA_UPLOAD_MAX_NUMBER_FIELDS
             if field_limit is not None:
-                # Four management fields, the snapshot and CSRF token also go in the POST.
+                # The POST may include four management fields, the snapshot, CSRF token and submit action.
                 fields_per_row = len(self.form.base_fields) + int(self.can_delete)
-                self.extra = min(self.extra, max(0, (field_limit - 6) // fields_per_row))
+                self.extra = min(self.extra, max(0, (field_limit - 7) // fields_per_row))
         kwargs['initial'] = [
             {'id': item.pk, 'hodnota': item.hodnota}
             for item in self.measurements

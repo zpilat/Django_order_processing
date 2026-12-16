@@ -41,6 +41,60 @@ class MereniBednyFormTests(KontrolaBednyTestBase):
             data.update({f'mereni-{index}-{key}': str(value) for key, value in row.items()})
         return data
 
+    def test_save_and_continue_follows_inspection_order_even_with_failed_deflection(self):
+        customer = self.bedna.zakazka.kamion_prijem.zakaznik
+        customer.zkratka = 'EUR'
+        customer.max_krivych_vrutu = 0
+        customer.save(update_fields=['zkratka', 'max_krivych_vrutu'])
+        steps = (
+            (TypZkouskyChoice.PROHYB_PO_TZ, '0.9', TypZkouskyChoice.OHYB, 'Ohyb'),
+            (TypZkouskyChoice.OHYB, '45', TypZkouskyChoice.KRUT, 'Krut'),
+            (TypZkouskyChoice.KRUT, '12', TypZkouskyChoice.TVRDOST_POVRCHU, 'Tvrdost povrchu'),
+            (TypZkouskyChoice.TVRDOST_POVRCHU, '580', TypZkouskyChoice.TVRDOST_JADRA, 'Tvrdost jádra'),
+            (TypZkouskyChoice.TVRDOST_JADRA, '390', TypZkouskyChoice.VRSTVA, 'Vrstvu'),
+        )
+        for kind, value, next_kind, next_label in steps:
+            with self.subTest(kind=kind):
+                url = self.url_for(kind)
+                page = self.client.get(url)
+                self.assertContains(page, f'Uložit a přejít na <span class="d-inline-block">{next_label}</span>')
+                data = self.payload(page, [{'hodnota': value}])
+                data['action'] = 'save_and_continue'
+                self.assertRedirects(self.client.post(url, data), self.url_for(next_kind))
+                item = MereniBedny.objects.get(kontrola__bedna=self.bedna, typ_zkousky=kind)
+                self.assertEqual(item.hodnota, Decimal(value))
+                self.assertEqual(item.zmeril, self.user)
+
+        overview_url = reverse('bedna_kontrola', args=[self.bedna.cislo_bedny])
+        overview = self.client.get(overview_url)
+        follow_ups = (TypZkouskyChoice.PROHYB_PO_KOULENI, TypZkouskyChoice.PROHYB_PO_ROVNANI)
+        self.assertEqual(
+            [row['typ'] for row in overview.context['zkousky']],
+            [kind for kind, *_ in steps] + [TypZkouskyChoice.VRSTVA, *follow_ups],
+        )
+        for kind in (TypZkouskyChoice.VRSTVA, *follow_ups):
+            with self.subTest(kind=kind):
+                url = self.url_for(kind)
+                page = self.client.get(url)
+                self.assertNotContains(page, 'save_and_continue')
+                self.assertRedirects(self.client.post(url, self.payload(page, [{'hodnota': '1'}])), overview_url)
+
+    def test_save_and_continue_skips_hardness_on_unselected_crate(self):
+        other = Bedna.objects.create(
+            zakazka=self.bedna.zakazka, stav_bedny=StavBednyChoice.ZAKALENO,
+            hmotnost=10, tara=1, mnozstvi=100,
+        )
+        url = reverse('bedna_mereni_zkousky', args=[other.cislo_bedny, TypZkouskyChoice.KRUT])
+        page = self.client.get(url)
+        self.assertContains(page, 'Uložit a přejít na <span class="d-inline-block">Vrstvu</span>')
+        data = self.payload(page, [{'hodnota': '12'}])
+        data['action'] = 'save_and_continue'
+        self.assertRedirects(
+            self.client.post(url, data),
+            reverse('bedna_mereni_zkousky', args=[other.cislo_bedny, TypZkouskyChoice.VRSTVA]),
+        )
+        self.assertTrue(MereniBedny.objects.filter(kontrola__bedna=other, typ_zkousky=TypZkouskyChoice.KRUT).exists())
+
     def test_saved_straightening_locks_heat_treatment_get_and_stale_post(self):
         item = self.create_measurement(kind=TypZkouskyChoice.PROHYB_PO_TZ, value='0.9')
         url = self.url_for(TypZkouskyChoice.PROHYB_PO_TZ)
@@ -230,7 +284,7 @@ class MereniBednyFormTests(KontrolaBednyTestBase):
             self.assertNotContains(response, 'Rozsah měření podle zákazníka:')
             self.assertEqual(response.context['formset'].total_form_count(), expected_counts.get(kind, 5))
 
-    @override_settings(DATA_UPLOAD_MAX_NUMBER_FIELDS=15)
+    @override_settings(DATA_UPLOAD_MAX_NUMBER_FIELDS=16)
     def test_new_measurement_rows_fit_the_request_field_limit(self):
         customer = self.bedna.zakazka.kamion_prijem.zakaznik
         customer.min_hodnot_tvrdost = 10
@@ -238,8 +292,10 @@ class MereniBednyFormTests(KontrolaBednyTestBase):
         page = self.client.get(self.url)
         self.assertEqual(page.context['formset'].total_form_count(), 3)
         rows = [{'id': '', 'hodnota': '580'}, {'id': '', 'hodnota': ''}, {'id': '', 'hodnota': ''}]
-        result = self.client.post(self.url, self.payload(page, rows))
-        self.assertRedirects(result, reverse('bedna_kontrola', args=[self.bedna.cislo_bedny]))
+        data = self.payload(page, rows)
+        data['action'] = 'save_and_continue'
+        result = self.client.post(self.url, data)
+        self.assertRedirects(result, self.url_for(TypZkouskyChoice.TVRDOST_JADRA))
         self.assertEqual(MereniBedny.objects.count(), 1)
 
     def test_native_autofocus_skips_filled_zero_values_and_deleted_rows(self):
@@ -408,7 +464,9 @@ class MereniBednyFormTests(KontrolaBednyTestBase):
     def test_invalid_number_or_precision_saves_nothing_and_preserves_input(self):
         for value in ['abc', '580.12345', '100000000']:
             response = self.client.get(self.url)
-            result = self.client.post(self.url, self.payload(response, [{'hodnota': '580'}, {'hodnota': value}]))
+            data = self.payload(response, [{'hodnota': '580'}, {'hodnota': value}])
+            data['action'] = 'save_and_continue'
+            result = self.client.post(self.url, data)
             self.assertEqual(result.status_code, 200)
             self.assertTrue(result.context['formset'].errors[1])
             self.assertContains(result, value)
@@ -442,7 +500,9 @@ class MereniBednyFormTests(KontrolaBednyTestBase):
         response = self.client.get(self.url)
         item.hodnota = Decimal('599')
         item.save()
-        result = self.client.post(self.url, self.payload(response, [{'id': item.pk, 'hodnota': '581'}]))
+        data = self.payload(response, [{'id': item.pk, 'hodnota': '581'}])
+        data['action'] = 'save_and_continue'
+        result = self.client.post(self.url, data)
         self.assertEqual(result.status_code, 200)
         self.assertContains(result, 'Měření mezitím změnil jiný uživatel.')
         item.refresh_from_db()

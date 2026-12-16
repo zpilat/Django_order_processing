@@ -56,7 +56,9 @@ Pod názvem a limitem zkoušky se zobrazuje samostatný řádek s rozsahem měř
 2. Zkontrolujte požadavek. Běžné zkoušky čerpají požadavky z předpisu zakázky; prohyb má meze podle zákazníka a délky.
 3. Zadejte jednotlivé hodnoty. Při prvním zápisu **Vrstvy** se zobrazí jedno prázdné pole. U ostatních zkoušek odpovídá počet polí minimu zákazníka až do technického limitu formuláře, nebo se zobrazí pět polí, pokud minimum není nastavené. Pokud už zkouška obsahuje uložené hodnoty, zobrazí se vedle nich jeden prázdný řádek. Prohyb se zadává v mm, ostatní hodnoty v jednotkách předpisu. Lze použít desetinnou čárku, nejvýše čtyři desetinná místa.
 4. Další řádky přidejte pomocí **+ Přidat hodnotu**. Prázdné nové řádky se neuloží; checkbox vlevo označí existující hodnotu ke smazání při uložení.
-5. Klikněte na **Uložit hodnoty**. Vrátíte se na kontrolu bedny.
+5. Tlačítko **Uložit hodnoty** vás vrátí na kontrolu bedny. Tlačítko **Uložit a přejít na…** uloží hodnoty a otevře další dostupnou zkoušku téže bedny.
+
+Pořadí je **Prohyb po TZ → Ohyb → Krut → Tvrdost povrchu → Tvrdost jádra → Vrstva**. U bedny bez měření tvrdosti vede tlačítko z Krutu přímo na Vrstvu. Prohyby po koulení a po rovnání otevřete z přehledu kontroly. Při chybě v zadání se zobrazí formulář se zadanými hodnotami a chybovou zprávou.
 
 Měření se ukládá samostatně pro každou zkoušku, včetně uživatele a času měření. Při prvním zápisu vznikne kontrola, pokud dosud neexistovala. Odkaz **Zpět na kontrolu bedny** neuloží rozpracované hodnoty.
 

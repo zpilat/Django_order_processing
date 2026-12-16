@@ -17,7 +17,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils.translation import gettext_lazy as _
 import django.utils.timezone as timezone
 from datetime import datetime, timedelta, time, date
-from itertools import chain, groupby
+from itertools import chain, groupby, pairwise
 import calendar
 import uuid
 from urllib.parse import urlencode
@@ -894,6 +894,32 @@ def _can_edit_mereni_zkousky(user, bedna, typ_zkousky, *, typy_s_merenim=None):
     return not ma_prohyb_po_rovnani
 
 
+PORADI_BEZNYCH_ZKOUSEK = (
+    TypZkouskyChoice.PROHYB_PO_TZ,
+    TypZkouskyChoice.OHYB,
+    TypZkouskyChoice.KRUT,
+    TypZkouskyChoice.TVRDOST_POVRCHU,
+    TypZkouskyChoice.TVRDOST_JADRA,
+    TypZkouskyChoice.VRSTVA,
+)
+ZKOUSKY_TVRDOSTI = (TypZkouskyChoice.TVRDOST_POVRCHU, TypZkouskyChoice.TVRDOST_JADRA)
+
+
+def _bezne_zkousky_bedny(bedna):
+    merit_tvrdost = bedna.zobrazit_tvrdost_v_kontrole
+    return tuple(
+        kind for kind in PORADI_BEZNYCH_ZKOUSEK
+        if merit_tvrdost or kind not in ZKOUSKY_TVRDOSTI
+    )
+
+
+def _dalsi_bezna_zkouska(bedna, typ_zkousky):
+    for aktualni, dalsi in pairwise(_bezne_zkousky_bedny(bedna)):
+        if aktualni == typ_zkousky:
+            return dalsi
+    return None
+
+
 def _ochrana_kontroly_context(request, bedna, kontrola):
     merit_tvrdost = bedna.zobrazit_tvrdost_v_kontrole
     return {
@@ -905,9 +931,7 @@ def _ochrana_kontroly_context(request, bedna, kontrola):
         'urls_mereni': [
             reverse('bedna_mereni_zkousky', args=[bedna.cislo_bedny, kind])
             for kind in TypZkouskyChoice.values
-            if merit_tvrdost or kind not in (
-                TypZkouskyChoice.TVRDOST_POVRCHU, TypZkouskyChoice.TVRDOST_JADRA,
-            )
+            if merit_tvrdost or kind not in ZKOUSKY_TVRDOSTI
         ],
     }
 
@@ -918,25 +942,11 @@ def _bedna_zkousky_context(bedna, user, omezeni_prohybu):
     omezeni_po_tz = omezeni_uvolneni_prohybem(bedna, typ_zkousky=TypZkouskyChoice.PROHYB_PO_TZ)
     kriva_po_tz = omezeni_po_tz is not None and omezeni_po_tz.stav == 'nevyhovuje'
     can_edit = _can_edit_mereni_bedny(user, bedna)
-    merit_tvrdost = bedna.zobrazit_tvrdost_v_kontrole
-    preferovane_poradi = [
-        'prohyb_po_tz',
-        'ohyb',
-        'krut',
-        'tvrdost_povrchu',
-        'tvrdost_jadra',
-        'vrstva',
-        'prohyb_po_kouleni',
-        'prohyb_po_rovnani',
-    ]
-    priority = {
-        hodnota: index
-        for index, hodnota in enumerate(preferovane_poradi)
-    }
-    serazene_typy = sorted(
-        TypZkouskyChoice,
-        key=lambda typ: priority.get(typ.value, len(priority))
+    navazujici_prohyby = (
+        kind for kind in (TypZkouskyChoice.PROHYB_PO_KOULENI, TypZkouskyChoice.PROHYB_PO_ROVNANI)
+        if bedna.atypicky_prubeh or kriva_po_tz or kind in typy_s_merenim
     )
+    serazene_typy = (*_bezne_zkousky_bedny(bedna), *navazujici_prohyby)
 
     return [
         {
@@ -957,12 +967,6 @@ def _bedna_zkousky_context(bedna, user, omezeni_prohybu):
             'pozadavek_prohyb': bedna.limity_prohybu_pro_zkousku(kind),
         }
         for kind in serazene_typy
-        if (merit_tvrdost or kind not in (
-            TypZkouskyChoice.TVRDOST_POVRCHU, TypZkouskyChoice.TVRDOST_JADRA,
-        )) and (
-            kind not in (TypZkouskyChoice.PROHYB_PO_KOULENI, TypZkouskyChoice.PROHYB_PO_ROVNANI)
-            or bedna.atypicky_prubeh or kriva_po_tz or kind in typy_s_merenim
-        )
     ]
 
 
@@ -1139,6 +1143,12 @@ def bedna_mereni_zkousky_view(request, cislo_bedny: int, typ_zkousky: str):
                         kontrola.save()
                     ulozit_mereni_zkousky(kontrola, typ_zkousky, formset, request.user)
                 messages.success(request, 'Naměřené hodnoty byly uloženy.')
+                if request.POST.get('action') == 'save_and_continue':
+                    dalsi_zkouska = _dalsi_bezna_zkouska(bedna, typ_zkousky)
+                    if dalsi_zkouska is not None:
+                        return redirect(
+                            'bedna_mereni_zkousky', cislo_bedny=bedna.cislo_bedny, typ_zkousky=dalsi_zkouska,
+                        )
                 return redirect('bedna_kontrola', cislo_bedny=bedna.cislo_bedny)
     else:
         bedna, measurements, formset = load_form()
@@ -1153,6 +1163,7 @@ def bedna_mereni_zkousky_view(request, cislo_bedny: int, typ_zkousky: str):
     return render(request, 'orders/bedna_mereni_zkousky.html', {
         'bedna': bedna, 'typ_zkousky': typ_zkousky,
         'nazev_zkousky': TypZkouskyChoice(typ_zkousky).label,
+        'dalsi_zkouska': _dalsi_bezna_zkouska(bedna, typ_zkousky),
         'rozsah_mereni': rozsah_mereni_zakaznika(bedna.zakazka.kamion_prijem.zakaznik, typ_zkousky),
         'pozadavek': pozadavek_zkousky(bedna.zakazka.predpis, typ_zkousky),
         'pozadavek_prohyb': bedna.limity_prohybu_pro_zkousku(typ_zkousky),
