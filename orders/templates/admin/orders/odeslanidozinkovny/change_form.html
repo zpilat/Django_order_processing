@@ -29,11 +29,11 @@
             {% if lze_odebrat_bedny %}
               <td><input type="checkbox" name="polozky" value="{{ polozka.pk }}" aria-label="Vybrat bednu {{ polozka.cislo_bedny }} k odebrání"></td>
             {% endif %}
-            <th scope="row">{{ polozka.cislo_bedny }}</th>
-            <td>{{ polozka.behalter_nr }}</td><td>{{ polozka.vyrobni_zakazka }}</td>
+            <th scope="row">{{ polozka.cislo_bedny }}{% if not polozka.bedna_id %} (bedna chybí){% endif %}</th>
+            <td>{{ polozka.bedna.behalter_nr|default_if_none:"" }}</td><td>{{ polozka.bedna.vyrobni_zakazka|default_if_none:"" }}</td>
             <td>{{ polozka.artikl }}</td><td>{{ polozka.popis }}</td>
             <td>{{ polozka.prumer|floatformat:"-1" }} × {{ polozka.delka|floatformat:"-1" }}</td>
-            <td>{{ polozka.hmotnost|default_if_none:"—" }}</td><td>{{ polozka.mnozstvi|default_if_none:"—" }}</td>
+            <td>{{ polozka.bedna.hmotnost|default_if_none:"—" }}</td><td>{{ polozka.bedna.mnozstvi|default_if_none:"—" }}</td>
             <td>{{ polozka.vrstva }}</td><td>{{ polozka.povrch }}</td>
           </tr>
         {% endfor %}

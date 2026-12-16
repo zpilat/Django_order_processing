@@ -87,8 +87,8 @@
               <td>{{ polozka.artikl }}</td>
               <td>{{ polozka.popis }}</td>
               <td>{{ polozka.prumer|floatformat:"-1" }} × {{ polozka.delka|floatformat:"-1" }}</td>
-              <td class="cislo">{{ polozka.hmotnost|floatformat:"1g"|default:"—" }}</td>
-              <td class="cislo">{{ polozka.mnozstvi|floatformat:"0g"|default:"—" }}</td>
+              <td class="cislo">{{ polozka.bedna.hmotnost|floatformat:"1g"|default:"—" }}</td>
+              <td class="cislo">{{ polozka.bedna.mnozstvi|floatformat:"0g"|default:"—" }}</td>
               {% if forloop.first %}
                 <td class="spolecny cislo" rowspan="{{ pocet_beden }}">{{ zakazka.hmotnost_vrutu_g|floatformat:"2"|default:"—" }}</td>
               {% endif %}

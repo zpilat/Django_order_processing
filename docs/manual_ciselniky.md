@@ -145,7 +145,7 @@ nákupních cen zinkování**.
 Při [tisku objednávky](manual_bedna.md#objednávka-zinkování) se podle aktuálního
 typu z předpisu, zinkovny a uložené délky vrutu vybere sazba. Chybějící nebo
 překrývající se pásma zastaví tisk a objeví se v přehledu dotčených beden.
-Částka se vypočítá z netto hmotnosti uložené v odeslání. V PDF se vytiskne
+Částka se vypočítá z aktuální netto hmotnosti bedny. V PDF se vytiskne
 popis typu a poznámka v závorce. Pokud je třeba uvést minimální tloušťku nebo
 specifickou povrchovou úpravu, zapište ji do poznámky. Pro výstupní kontrolu se
 používají údaje o vrstvě v předpisu.

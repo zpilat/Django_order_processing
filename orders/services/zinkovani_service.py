@@ -131,11 +131,9 @@ def _pridat_polozky(odeslani, bedny):
         PolozkaOdeslaniDoZinkovny(
             odeslani=odeslani, bedna=bedna, zakazka=bedna.zakazka,
             zakaznik_id=bedna.zakazka.kamion_prijem.zakaznik_id,
-            cislo_bedny=bedna.cislo_bedny, behalter_nr=bedna.behalter_nr or '',
-            vyrobni_zakazka=bedna.vyrobni_zakazka or '',
+            cislo_bedny=bedna.cislo_bedny,
             artikl=bedna.zakazka.artikl, popis=bedna.zakazka.popis,
             prumer=bedna.zakazka.prumer, delka=bedna.zakazka.delka,
-            hmotnost=bedna.hmotnost, mnozstvi=bedna.mnozstvi,
             vrstva=bedna.zakazka.vrstva or '', povrch=bedna.zakazka.povrch or '',
         )
         for bedna in bedny.select_related('zakazka__kamion_prijem').order_by('zakazka_id', 'pk')
@@ -185,9 +183,14 @@ def hmotnost_vrutu_v_gramech(bedny):
 
 def tisk_dl_zinkovny(odeslani):
     # Údaje a součty musí vycházet ze stejného čtení i při souběžné opravě závozu.
-    polozky = list(odeslani.polozky.all())
+    polozky = list(odeslani.polozky.select_related('bedna'))
     if not polozky:
         raise ServiceValidationError('Dodací list lze vytisknout, až odeslání bude obsahovat alespoň jednu bednu.')
+    chybejici_bedny = [str(polozka.cislo_bedny) for polozka in polozky if polozka.bedna_id is None]
+    if chybejici_bedny:
+        raise ServiceValidationError(
+            f'Dodací list nelze vytisknout. V evidenci chybí bedny č. {", ".join(chybejici_bedny)}.'
+        )
 
     skupiny = {}
     for polozka in polozky:
@@ -197,12 +200,13 @@ def tisk_dl_zinkovny(odeslani):
             polozka.artikl, polozka.popis, polozka.prumer, polozka.delka,
         )
         skupiny.setdefault(klic, []).append(polozka)
-    hmotnosti = [polozka.hmotnost for polozka in polozky if polozka.hmotnost is not None]
-    mnozstvi = [polozka.mnozstvi for polozka in polozky if polozka.mnozstvi is not None]
+    hmotnosti = [polozka.bedna.hmotnost for polozka in polozky if polozka.bedna.hmotnost is not None]
+    mnozstvi = [polozka.bedna.mnozstvi for polozka in polozky if polozka.bedna.mnozstvi is not None]
     html = render_to_string('orders/dodaci_list/dodaci_list_zinkovna.html', {
         'odeslani': odeslani,
         'zakazky': [
-            {'bedny': bedny, 'hmotnost_vrutu_g': hmotnost_vrutu_v_gramech(bedny)} for bedny in skupiny.values()
+            {'bedny': skupina, 'hmotnost_vrutu_g': hmotnost_vrutu_v_gramech([polozka.bedna for polozka in skupina])}
+            for skupina in skupiny.values()
         ],
         'soucty': {
             'bedny': len(polozky), 'netto': sum(hmotnosti) if hmotnosti else None,

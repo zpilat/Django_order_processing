@@ -16,7 +16,7 @@ from .zinkovani_service import hmotnost_vrutu_v_gramech
 
 
 def overit_objednavku_zinkovny(odeslani):
-    polozky = list(odeslani.polozky.select_related('zakazka__predpis__typ_zinkovani'))
+    polozky = list(odeslani.polozky.select_related('bedna', 'zakazka__predpis__typ_zinkovani'))
     chyby_odeslani = []
     if not polozky:
         chyby_odeslani.append('Odeslání neobsahuje žádné bedny.')
@@ -50,10 +50,14 @@ def overit_objednavku_zinkovny(odeslani):
                 chyby.append('V ceníku zinkovny se pro tuto délku překrývá více pásem.')
             else:
                 sazba = pasma[0]
-        if polozka.hmotnost is None or polozka.hmotnost <= 0:
-            chyby.append('V odeslání chybí kladná netto hmotnost.')
-        if not polozka.mnozstvi:
-            chyby.append('V odeslání chybí kladný počet kusů.')
+        bedna = polozka.bedna
+        if bedna is None:
+            chyby.append('Bedna v evidenci chybí. Nelze načíst netto hmotnost a počet kusů.')
+        else:
+            if bedna.hmotnost is None or bedna.hmotnost <= 0:
+                chyby.append('Na bedně chybí kladná netto hmotnost.')
+            if not bedna.mnozstvi:
+                chyby.append('Na bedně chybí kladný počet kusů.')
         if chyby:
             chyby_polozek.append({'polozka': polozka, 'predpis': predpis, 'typ': typ, 'zpravy': chyby})
         elif sazba is not None:
@@ -75,14 +79,15 @@ def tisk_objednavky_zinkovny(odeslani, ocenene, uzivatel, *, dodaci_termin):
         for bedny in zakazky.values():
             for poradi_bedny, (polozka, sazba) in enumerate(bedny):
                 cislo_radku += 1
-                castka = billed_amount(polozka.hmotnost, sazba)
-                netto_celkem += polozka.hmotnost
+                bedna = polozka.bedna
+                castka = billed_amount(bedna.hmotnost, sazba)
+                netto_celkem += bedna.hmotnost
                 cena_celkem += castka
                 radky.append({
                     'cislo': cislo_radku,
                     'oddelit_zakazku': poradi_bedny == 0 and cislo_radku > 1,
                     'polozka': polozka,
-                    'hmotnost_vrutu_g': hmotnost_vrutu_v_gramech((polozka,)),
+                    'hmotnost_vrutu_g': hmotnost_vrutu_v_gramech((bedna,)),
                     'sazba': sazba,
                     'castka': castka,
                 })

@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.urls import reverse
 
-from orders.models import CenaZinkovani, Odberatel, OdeslaniDoZinkovny, Predpis, TypZinkovani, Zakazka
+from orders.models import Bedna, CenaZinkovani, Odberatel, OdeslaniDoZinkovny, Predpis, TypZinkovani, Zakazka
 from orders.services.zinkovani_service import ODESILATEL
 from orders.tests.tests_actions import ActionsBase
 
@@ -26,9 +26,12 @@ class ObjednavkaZinkovnyTests(ActionsBase):
 
     def polozka(self, cislo, *, zakazka=None, delka=100, netto=10, kusy=400):
         zakazka = zakazka or self.zakazka
+        bedna = Bedna.objects.create(zakazka=zakazka, hmotnost=netto, mnozstvi=kusy)
+        bedna.cislo_bedny = cislo
+        bedna.save(update_fields=['cislo_bedny'])
         return self.odeslani.polozky.create(
-            zakazka=zakazka, cislo_bedny=cislo, artikl=zakazka.artikl, popis='Vrut 8x100',
-            prumer=8, delka=delka, hmotnost=netto, mnozstvi=kusy,
+            bedna=bedna, zakazka=zakazka, cislo_bedny=cislo, artikl=zakazka.artikl, popis='Vrut 8x100',
+            prumer=8, delka=delka,
         )
 
     def sazba(self, cena, *, zinkovna=None, delka_min=100, delka_max=None):
@@ -87,6 +90,26 @@ class ObjednavkaZinkovnyTests(ActionsBase):
             self.assertIn(self.user.email, html)
             self.assertNotIn(ODESILATEL['telefon'], html)
 
+    def test_tisk_po_oprave_bedny_prepocita_hmotnost_vrutu_a_cenu(self):
+        polozka = self.polozka(321, netto=10, kusy=400)
+        self.sazba('0.6200')
+        self.assertContains(self.client.get(self.objednavka), 'Dodací termín')
+        bedna = polozka.bedna
+        bedna.hmotnost = Decimal('12.0')
+        bedna.mnozstvi = 600
+        bedna.save(update_fields=['hmotnost', 'mnozstvi'])
+
+        with patch('orders.services.objednavka_zinkovny_service.HTML') as tvorba_pdf:
+            tvorba_pdf.return_value.write_pdf.return_value = b'%PDF'
+            response = self.client.post(self.objednavka, {})
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        html = tvorba_pdf.call_args.kwargs['string']
+        self.assertIn('<td>12,0</td>', html)
+        self.assertIn('<td>20,00</td>', html)
+        self.assertIn('<td>7,44</td>', html)
+        self.assertIn('Celková netto hmotnost 12,0 kg', html)
+        self.assertIn('Celková cena 7,44 EUR', html)
+
     def test_kontrola_vypise_vsechny_dotcene_bedny_a_zastavi_tisk(self):
         predpis = Predpis.objects.create(nazev='Bez typu', zakaznik=self.zakaznik)
         zakazka = Zakazka.objects.create(
@@ -96,6 +119,9 @@ class ObjednavkaZinkovnyTests(ActionsBase):
         self.polozka(321, zakazka=zakazka)
         self.polozka(322, delka=50, kusy=0)
         self.polozka(323, delka=200)
+        polozka_bez_bedny = self.polozka(324)
+        polozka_bez_bedny.bedna = None
+        polozka_bez_bedny.save(update_fields=['bedna'])
         self.sazba('0.6200')
         self.sazba('0.7500', delka_min=150)
 
@@ -103,10 +129,11 @@ class ObjednavkaZinkovnyTests(ActionsBase):
             response = self.client.post(self.objednavka, {})
         tvorba_pdf.assert_not_called()
         chyby = response.context['chyby_polozek']
-        self.assertEqual([chyba['polozka'].cislo_bedny for chyba in chyby], [321, 322, 323])
+        self.assertEqual([chyba['polozka'].cislo_bedny for chyba in chyby], [321, 322, 323, 324])
         self.assertContains(response, 'V předpisu chybí typ zinkování.')
         self.assertContains(response, 'V ceníku zinkovny chybí sazba')
-        self.assertContains(response, 'V odeslání chybí kladný počet kusů.')
+        self.assertContains(response, 'Na bedně chybí kladný počet kusů.')
+        self.assertContains(response, 'Bedna v evidenci chybí.')
         self.assertContains(response, 'překrývá více pásem')
 
     def test_tisk_vyzaduje_pristup_k_nakupnim_sazbam(self):

@@ -120,6 +120,11 @@ class OpravaOdeslaniDoZinkovnyTests(ActionsBase):
         dalsi.refresh_from_db()
         self.assertEqual(dalsi.zinkovat, ZinkovaniChoice.ZINKOVAT)
 
+    def test_dodaci_list_vypise_cislo_chybejici_bedny(self):
+        self.odeslani.polozky.update(bedna=None)
+        with self.assertRaisesMessage(ServiceValidationError, f'chybí bedny č. {self.prvni.cislo_bedny}'):
+            tisk_dl_zinkovny(self.odeslani)
+
     def test_prava_a_opakovane_naplneni_prazdneho_odeslani(self):
         polozka = self.odeslani.polozky.get()
         prohlizejici = get_user_model().objects.create_user('pouze-tisk', is_staff=True)

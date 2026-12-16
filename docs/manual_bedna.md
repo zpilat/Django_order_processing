@@ -209,9 +209,10 @@ Po uložení se otevře PDF. Jestliže se vytvoření PDF nepodaří, otevře se
 uloženého odeslání, odkud můžete tisk zopakovat. PDF si při odeslání uložte do
 svého adresáře. V **Logistika → Odeslání do zinkovny** dohledáte odeslání podle
 čísla DL, zinkovny, čísla bedny nebo artiklu. **Vytisknout dodací list** použije
-uložené údaje o odesílateli, zinkovně a položkách i po návratu beden nebo pozdější
-opravě zdrojových údajů. Akce ze seznamu otevře PDF v nové kartě. Opakovaný tisk
-používá aktuální tiskovou šablonu.
+uložené údaje o odesílateli, zinkovně, artiklu, popisu a rozměru i po návratu
+beden. Netto hmotnost a počet kusů se při každém tisku načítají z aktuální bedny.
+Po opravě těchto hodnot vytisknete dodací list se stejným číslem a opravenými
+údaji. Akce ze seznamu otevře PDF v nové kartě a použije aktuální tiskovou šablonu.
 
 #### Oprava závozu před odjezdem
 
@@ -235,6 +236,9 @@ Hmotnost vrutu se vypočítá jako součet netto hmotností dělený součtem ku
 za zakázku a zobrazí se v gramech na dvě desetinná místa. Pokud u některé bedny
 chybí hmotnost nebo je počet kusů nulový či nezadaný, vytiskne se v tomto
 sloupci pomlčka. Položka bez vazby na původní zakázku tvoří vlastní skupinu.
+Pokud bedna v evidenci chybí, dodací list se nevytiskne a hlášení uvede její
+interní číslo. Zákaznické číslo bedny a FA / Bestell v detailu závozu se také
+načítají z bedny.
 
 Pro starší odeslání bez uloženého dokladu a pro pracovní seznam beden je pod
 filtrem **V zinkovně** dostupné **Exportovat seznam beden v zinkovně (CSV)**.
@@ -260,9 +264,12 @@ nejprve uvádí typ zinkování s případnou poznámkou. Při více typech jsou
 každého uvedena čísla příslušných položek. Následuje požadavek na kluzný lak
 SurTec 522 a certifikát 3.1.
 
-Údaje o zinkovně a položkách jsou z uloženého závozu. Typ zinkování se čte z
-předpisu zakázky, sazby a pásma z aktuálního ceníku zinkovny. Po změně sazby
-může nový tisk ukázat jinou částku. Vystavené PDF si uložte do svého adresáře.
+Údaje o zinkovně, artiklu, popisu a rozměru jsou z uloženého závozu. Netto
+hmotnost a počet kusů se při tisku načítají z aktuální bedny. Pokud bedna v
+evidenci chybí, kontrola ji vypíše a zastaví tisk. Typ zinkování se čte z předpisu
+zakázky, sazby a pásma z aktuálního ceníku zinkovny. Nový tisk po opravě množství
+přepočítá hmotnost vrutu. Po změně netto hmotnosti nebo sazby přepočítá i částku.
+Vystavené PDF si uložte do svého adresáře.
 
 ### 4.5 Mazání bedny
 

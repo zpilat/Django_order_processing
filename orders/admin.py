@@ -5110,7 +5110,7 @@ class OdeslaniDoZinkovnyAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
 
     def render_change_form(self, request, context, add=False, change=False, form_url='', obj=None):
         if obj is not None:
-            polozky = list(obj.polozky.all())
+            polozky = list(obj.polozky.select_related('bedna'))
             context['polozky'] = polozky
             context['lze_odebrat_bedny'] = (
                 bool(polozky) and request.user.has_perm('orders.change_bedna')

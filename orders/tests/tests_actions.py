@@ -2585,7 +2585,7 @@ class StatusChangeActionsTests(ActionsBase):
         self.bedna.refresh_from_db()
         self.assertEqual(self.bedna.rovnat, RovnaniChoice.VYROVNANA)
 
-    def test_odeslani_do_zinkovny_ulozi_doklad_a_tiskne_puvodni_udaje(self):
+    def test_odeslani_do_zinkovny_tiskne_udaje_zavozu_a_aktualni_mnozstvi_beden(self):
         self.client.force_login(self.user)
         self.odberatel.nabizet_pro_zinkovani = True
         self.odberatel.adresa = 'Původní 12'
@@ -2626,7 +2626,7 @@ class StatusChangeActionsTests(ActionsBase):
         self.assertEqual(polozka.bedna, bedna)
         self.assertEqual(polozka.zakazka, self.zakazka)
         self.assertEqual(polozka.zakaznik, self.zakaznik)
-        self.assertEqual((polozka.hmotnost, polozka.mnozstvi, polozka.povrch), (Decimal('2.5'), 4, 'Zn'))
+        self.assertEqual(polozka.povrch, 'Zn')
         bedna.refresh_from_db()
         self.assertEqual(bedna.zinkovat, ZinkovaniChoice.V_ZINKOVNE)
 
@@ -2634,7 +2634,10 @@ class StatusChangeActionsTests(ActionsBase):
         self.assertEqual(OdeslaniDoZinkovny.objects.count(), 1)
         self.odberatel.delete()
         Zakazka.objects.filter(pk=self.zakazka.pk).update(popis='Opravený popis')
-        Bedna.objects.filter(pk=bedna.pk).update(zinkovat=ZinkovaniChoice.POZINKOVANO, hmotnost=8, mnozstvi=9)
+        Bedna.objects.filter(pk=bedna.pk).update(
+            zinkovat=ZinkovaniChoice.POZINKOVANO, hmotnost=8, mnozstvi=9,
+            behalter_nr='AktualniCislo', vyrobni_zakazka='AktualniBestell',
+        )
         with patch('orders.services.zinkovani_service.render_to_string', wraps=render_to_string) as render_dl:
             pdf = self.client.get(pdf_url)
         self.assertEqual(pdf['Content-Type'], 'application/pdf')
@@ -2643,15 +2646,19 @@ class StatusChangeActionsTests(ActionsBase):
         context = render_dl.call_args.args[1]
         self.assertEqual(context['odeslani'].zinkovna['adresa'], 'Původní 12')
         self.assertEqual(context['zakazky'][0]['bedny'][0].popis, 'Popis Z')
-        self.assertEqual(context['soucty']['netto'], Decimal('2.5'))
-        self.assertEqual(context['soucty']['kusy'], 4)
+        self.assertEqual(context['soucty']['netto'], Decimal('8.0'))
+        self.assertEqual(context['soucty']['kusy'], 9)
+        self.assertEqual(context['zakazky'][0]['hmotnost_vrutu_g'], Decimal('8000') / 9)
 
         prehled = reverse('admin:orders_odeslanidozinkovny_changelist')
         detail = reverse('admin:orders_odeslanidozinkovny_change', args=[odeslani.pk])
         seznam_odeslani = self.client.get(prehled, {'q': bedna.cislo_bedny})
         self.assertContains(seznam_odeslani, odeslani.cislo_dl)
         self.assertContains(seznam_odeslani, 'orders/js/admin_actions_target_blank.js')
-        self.assertContains(self.client.get(detail), 'Původní 12')
+        detail_response = self.client.get(detail)
+        self.assertContains(detail_response, 'Původní 12')
+        self.assertContains(detail_response, 'AktualniCislo')
+        self.assertContains(detail_response, 'AktualniBestell')
         opakovany_tisk = self.client.post(prehled, {
             'action': 'vytisknout_dodaci_list', 'index': '0', '_selected_action': [odeslani.pk],
         })
@@ -2680,11 +2687,14 @@ class StatusChangeActionsTests(ActionsBase):
             (1003, druha_zakazka, '5.0', 0),
             (1004, druha_zakazka, None, None),
         ):
-            odeslani.polozky.create(
-                zakazka=zakazka, cislo_bedny=cislo, behalter_nr='ZakaznickeCislo',
-                artikl=zakazka.artikl, popis='Vrut do dřeva', prumer=1, delka=1,
+            bedna = Bedna.objects.create(
+                zakazka=zakazka, behalter_nr='ZakaznickeCislo', vyrobni_zakazka='SKRYTA-FA',
                 hmotnost=Decimal(hmotnost) if hmotnost is not None else None, mnozstvi=mnozstvi,
-                vyrobni_zakazka='SKRYTA-FA', vrstva=f'L-{cislo}', povrch=f'P-{cislo}',
+            )
+            odeslani.polozky.create(
+                bedna=bedna, zakazka=zakazka, cislo_bedny=bedna.cislo_bedny,
+                artikl=zakazka.artikl, popis='Vrut do dřeva', prumer=1, delka=1,
+                vrstva=f'L-{cislo}', povrch=f'P-{cislo}',
             )
 
         with patch('orders.services.zinkovani_service.HTML') as tvorba_pdf:
