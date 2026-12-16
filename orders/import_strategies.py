@@ -5,8 +5,9 @@ from typing import List, Tuple, Any
 
 import pandas as pd
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from .choices import PrioritaChoice
-from .models import Predpis, Zakaznik, TypHlavy
+from .models import Bedna, Predpis, Zakaznik, TypHlavy
 
 logger = logging.getLogger('orders')
 
@@ -377,6 +378,8 @@ class SPXImportStrategy(BaseImportStrategy):
             dtype={
                 'Bestellnr.': str,
                 'Material': str,
+                'FAUF': str,
+                'LE-Nummer': str,
             },
             keep_default_na=False,
         )
@@ -402,6 +405,8 @@ class SPXImportStrategy(BaseImportStrategy):
             'Menge': 'mnozstvi',
             'ME Gewicht': 'hmotnost',
             'GE': 'brutto',
+            'FAUF': 'fauf',
+            'LE-Nummer': 'behalter_nr',
         }
         df.rename(columns=column_mapping, inplace=True)
 
@@ -413,6 +418,44 @@ class SPXImportStrategy(BaseImportStrategy):
         # Rozdělení na dvojice řádků - top a bottom, které se spojí dohromady - obsahují různé informace o jedné bedně
         top_rows = df.iloc[::2].reset_index(drop=True)
         bottom_rows = df.iloc[1::2].reset_index(drop=True)
+
+        # Optional card identifiers belong to the upper row of each crate.
+        # Keep integers/None as objects so missing FAUF values do not turn
+        # the remaining identifiers into floating-point numbers.
+        for field_name, label in (('fauf', 'FAUF'), ('behalter_nr', 'LE-Nummer')):
+            if field_name not in top_rows.columns:
+                top_rows[field_name] = None
+                continue
+            model_field = Bedna._meta.get_field(field_name)
+            values = []
+            for index, value in enumerate(top_rows[field_name]):
+                lower_value = bottom_rows.at[index, field_name]
+                if pd.notna(lower_value) and str(lower_value).strip():
+                    errors.append(
+                        f"Chyba: Řádek {8 + 2 * index}: {label} patří na horní řádek bedny, "
+                        f"tedy na řádek {7 + 2 * index}."
+                    )
+                text = str(value).strip() if pd.notna(value) else ''
+                if not text:
+                    values.append(None)
+                    continue
+                try:
+                    if field_name == 'fauf':
+                        if not re.fullmatch(r'[0-9]+', text):
+                            raise ValueError
+                        parsed_value = model_field.clean(int(text), None)
+                    else:
+                        parsed_value = model_field.clean(text, None)
+                except (ValidationError, ValueError):
+                    detail = (
+                        'FAUF musí být celé nezáporné číslo v rozsahu databázového pole.'
+                        if field_name == 'fauf'
+                        else f'LE-Nummer smí mít nejvýše {model_field.max_length} znaků.'
+                    )
+                    errors.append(f"Chyba: Řádek {7 + 2 * index}: {detail}")
+                    parsed_value = None
+                values.append(parsed_value)
+            top_rows[field_name] = pd.Series(values, dtype=object, index=top_rows.index)
 
         top_rows['sarze'] = bottom_rows.iloc[:, 0]
         top_rows['rozmer'] = bottom_rows.iloc[:, 2]
@@ -458,7 +501,10 @@ class SPXImportStrategy(BaseImportStrategy):
             brutto_val = row.get('brutto')
             hmotnost_val = row.get('hmotnost')
             if brutto_val is None or hmotnost_val is None or hmotnost_val == 0 or brutto_val == 0 or brutto_val <= hmotnost_val:
-                errors.append("Chyba: Nelze spočítat taru, chybí brutto nebo hmotnost.")
+                errors.append(
+                    f"Chyba: Řádek {7 + 2 * row.name}, výrobní zakázka {row.get('vyrobni_zakazka')}: "
+                    'netto musí být kladné a brutto větší než netto; tára musí být kladná.'
+                )
                 return None
             try:
                 return (brutto_val - hmotnost_val).quantize(Decimal('0.0'), rounding=ROUND_HALF_UP)
@@ -528,6 +574,8 @@ class SPXImportStrategy(BaseImportStrategy):
                 'delka': r.get('delka') if pd.notna(r.get('delka')) else error_values,
                 'popis': r.get('popis') if pd.notna(r.get('popis')) else error_values,
                 'vyrobni_zakazka': r.get('vyrobni_zakazka') if pd.notna(r.get('vyrobni_zakazka')) else error_values,
+                'fauf': r.get('fauf'),
+                'behalter_nr': r.get('behalter_nr'),
                 'sarze': r.get('sarze') if pd.notna(r.get('sarze')) else error_values,
                 'hmotnost': r.get('hmotnost') if pd.notna(r.get('hmotnost')) else error_values,
                 'mnozstvi': r.get('mnozstvi') if pd.notna(r.get('mnozstvi')) else error_values,
@@ -619,4 +667,6 @@ class SPXImportStrategy(BaseImportStrategy):
             'mnozstvi': row.get('mnozstvi', 1),
             'vyrobni_zakazka': row.get('vyrobni_zakazka'),
             'sarze': row.get('sarze'),
+            'fauf': row.get('fauf'),
+            'behalter_nr': row.get('behalter_nr'),
         }

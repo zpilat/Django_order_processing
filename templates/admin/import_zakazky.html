@@ -103,8 +103,12 @@
                 {% if row.datum %}
                   <th scope="col">Datum</th>
                 {% endif %}
-                {% if row.behalter_nr %}
+                {% if "fauf" in row or row.behalter_nr %}
+                  {% if "fauf" in row %}
+                  <th scope="col">LE-Nummer</th>
+                  {% else %}
                   <th scope="col">Číslo bedny</th>
+                  {% endif %}
                 {% endif %}
                 <th scope="col">Artikl</th>
                 {% if row.priorita %}
@@ -113,6 +117,9 @@
                 <th scope="col">Ø</th>
                 <th scope="col">Délka</th>
                 <th scope="col">Výrobní zakázka</th>
+                {% if "fauf" in row %}
+                  <th scope="col">FAUF</th>
+                {% endif %}
                 {% if row.predpis %}
                   <th scope="col">Předpis</th>
                 {% endif %}
@@ -143,8 +150,8 @@
               {% if row.datum %}
                 <td>{{ row.datum }}</td>
               {% endif %}
-              {% if row.behalter_nr %}
-                <td>{{ row.behalter_nr }}</td>
+              {% if "fauf" in row or row.behalter_nr %}
+                <td>{{ row.behalter_nr|default_if_none:"" }}</td>
               {% endif %}
               <td>{{ row.artikl }}</td>
               {% if row.priorita %}
@@ -153,6 +160,9 @@
               <td style="text-align: center;">{{ row.prumer }}</td>
               <td style="text-align: center;">{{ row.delka }}</td>
               <td>{{ row.vyrobni_zakazka }}</td>
+              {% if "fauf" in row %}
+                <td>{{ row.fauf|default_if_none:"" }}</td>
+              {% endif %}
               {% if row.predpis %}
                 <td>{{ row.predpis }}</td>
               {% endif %}

@@ -158,7 +158,13 @@ a `README.md`. Návody se upravují v těchto souborech, nikoli v administraci.
 
 U SPX se FAUF doplňuje ručně přes **Doplnit FAUF** v detailu příjmového nebo
 výdejového kamionu. Ve stejném přehledu lze upravit i **LE-Nummer** (číslo bedny
-zákazníka). Import nechává FAUF prázdné. Dodací list ho tiskne za `Beleg-Nr.` místo
+zákazníka). Import SPX načítá i nepovinné sloupce `FAUF` a `LE-Nummer`
+z horního řádku každé bedny v XLSX. Starší soubory bez těchto sloupců
+fungují dál a ponechají pole prázdná. LE-Nummer se ukládá jako text včetně
+úvodních nul. Obě hodnoty jsou vidět už v náhledu; neplatná čísla FAUF
+a LE-Nummer delší než 20 znaků import odmítne. Podrobný
+[formát SPX](docs/manual_kamion.md#import-spx-včetně-údajů-z-karet-beden)
+uvádí manuál kamionů. Dodací list tiskne FAUF za `Beleg-Nr.` místo
 původního sloupce obalu. Chybějící hodnoty vyvolají upozornění s možností
 pokračovat do PDF. Postup a oprávnění jsou v [manuálu kamionů](docs/manual_kamion.md).
 

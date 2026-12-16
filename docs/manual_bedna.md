@@ -43,7 +43,11 @@ V části **Pohyb v šaržích** je u každé šarže hned vidět celé uložen�
 - `atypicky_prubeh`: individuální postup bez povinné sady měření; zadané výsledky se dál vyhodnocují.
 - `fakturovat_kaleni`, `fakturovat_rovnani`, `fakturovat_tryskani`, `fakturovat_zinkovani`: samostatné volby účtování operací. True znamená Ano.
 - `fauf`: nepovinné celé nezáporné číslo FAUF pro dodací list SPX. Import ho
-  nevyplňuje. V detailu existující bedny SPX je ve Speciálních informacích;
+  načte z nepovinného sloupce `FAUF` v XLSX. `LE-Nummer` z téhož souboru
+  ukládá do `behalter_nr` jako text včetně úvodních nul. Údaje z karet beden
+  při přípravě souboru přiřaďte podle Belegnummer / výrobní zakázky;
+  podrobný [formát SPX](manual_kamion.md#import-spx-včetně-údajů-z-karet-beden)
+  popisuje manuál kamionů. V detailu existující bedny SPX je FAUF ve Speciálních informacích;
   u ostatních zákazníků je skryté. Při vytváření bedny je dostupné bez omezení
   zákazníka. Změny se ukládají také do historie bedny.
 

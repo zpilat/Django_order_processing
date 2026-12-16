@@ -127,7 +127,11 @@ První import a převzetí do faktury ověřte v testovací kopii OMEGY. Obsah o
 
 ### Ruční doplnění FAUF pro SPX
 
-FAUF není součástí vstupního dodacího listu a import ho nechává prázdné.
+Samotný dodací list SPX obvykle FAUF neobsahuje. Lze ho před importem
+doplnit z karty bedny do nepovinného sloupce `FAUF` v XLSX; stejným způsobem
+se přenáší `LE-Nummer`. Bez těchto údajů zůstávají pole prázdná a lze je
+později doplnit zde popsaným postupem. Formát je v části
+[Import SPX včetně údajů z karet beden](#import-spx-včetně-údajů-z-karet-beden).
 
 1. Otevřete detail příjmového nebo výdejového kamionu SPX a klikněte na **Doplnit FAUF**.
 2. Otevře se seznam beden daného kamionu v režimu `fauf=1`. U výdeje odkaz
@@ -205,6 +209,53 @@ Poznámky:
 - Pokud se objeví chyby, import se neuloží.
 - Podporovaný formát je `.xlsx`; výchozí limit souboru je 10 MB, měnit jej může správce pomocí `EXCEL_UPLOAD_MAX_SIZE_MB`.
 - Artikl se normalizuje na text bez nežádoucí koncovky `.0`. Počet načítaných řádků závisí na strategii zákazníka.
+
+### Import SPX včetně údajů z karet beden
+
+Import nadále přijímá `.xlsx`, nikoli PDF. Při přípravě souboru lze spojit
+dodací list s kartami beden podle **Belegnummer**, které odpovídá výrobní
+zakázce (`vyrobni_zakazka`, v XLSX `Bestellnr.`). Každou bednu párujte
+samostatně a ověřte také artikl, šarži, rozměr, množství a hmotnost.
+Shodný artikl nebo šarže samy o sobě k přiřazení karty nestačí. Karta může
+být v jiném pořadí než dodací list. Neshody zdrojů nejprve ověřte;
+chybějící údaje neodhadujte.
+
+Import čte první list. Řádky **1–5** přeskočí, na řádku **6** očekává
+hlavičky a od řádku **7** dvojice řádků pro jednotlivé bedny:
+
+| Sloupec | Přesná hlavička | Horní řádek bedny | Dolní řádek téže bedny |
+| --- | --- | --- | --- |
+| A | `Bestellnr.` | Výrobní zakázka / Belegnummer | Šarže |
+| B | `Material` | Artikl jako text, včetně úvodních nul | Prázdné |
+| C | `Kurztext` | Popis | Rozměr, např. `TGW 8,0*180,00` |
+| D | `Menge` | Celý počet kusů | Prázdné |
+| E | `ME Gewicht` | Netto v kg | Prázdné |
+| F | `GE` | Brutto v kg | Prázdné |
+| G | `FAUF` | FAUF z karty → `fauf` (nepovinné) | Prázdné |
+| H | `LE-Nummer` | LE-Nummer z karty → `behalter_nr` (nepovinné) | Prázdné |
+
+Hlavičky G a H lze vynechat, použít jednotlivě nebo ponechat některé
+hodnoty prázdné. Starší soubory se šesti sloupci fungují dál. FAUF musí
+být celé nezáporné číslo v rozsahu pole databáze (na PostgreSQL
+**0–2147483647**); ukládá se jako číslo. LE-Nummer je text nejvýše
+**20 znaků**. V Excelu ho ukládejte jako text, aby zůstaly zachované úvodní
+nuly. Hodnoty z G a H patří na **horní řádek** bedny; vyplnění na dolním
+řádku import odmítne. Neplatné hodnoty se hlásí už v náhledu s číslem řádku.
+FAUF a LE-Nummer se v náhledu zobrazují i při chybějících hodnotách u první
+bedny. Při potvrzení se uloží do bedny i do jejího prvního záznamu historie.
+
+Na dodacím listu je hmotnost zapsaná jako dvojice netto/brutto; text `KG`
+v původním sloupci GE není brutto. Do výstupního XLSX patří číselné hodnoty
+bez jednotek. Netto musí být kladné a brutto **větší** než netto. Nulová
+ani záporná tára nejsou povolené; chyba uvede řádek a výrobní zakázku.
+Hmotnosti z dokladů neopravujte jen kvůli průchodu kontrolou nebo shodě
+celkového součtu. Případné rozdíly nejprve ověřte u zdroje.
+
+Mezi bedny nevkládejte prázdné řádky, opakované hlavičky, součty ani
+poznámky. Každá dvojice tvoří jednu bednu, včetně případů, kdy byla dvojice
+ve zdrojovém PDF rozdělena přes konec stránky. Čte se nejvýše **300 datových
+řádků**, tedy **150 beden**. Zakázky se dál seskupují podle artiklu a šarže;
+FAUF a LE-Nummer zůstávají údaji jednotlivých beden.
 
 ### Import chemických měření beden
 

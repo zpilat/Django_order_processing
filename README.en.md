@@ -130,7 +130,12 @@ when deploying and edit those files to update the documentation.
 
 For SPX, enter FAUF using **Doplnit FAUF** in the inbound or outbound truck details.
 The same view lets you edit **LE-Nummer**, the customer's crate number.
-Imports leave FAUF empty. The delivery note prints it after `Beleg-Nr.`
+SPX XLSX imports also accept optional `FAUF` and `LE-Nummer` columns on each
+crate's upper row. Legacy files remain supported and leave those fields empty.
+LE-Nummer remains text, preserving leading zeros. Both values appear in the
+preview; invalid FAUF values and LE numbers longer than 20 characters prevent
+import. See the [SPX format](docs/manual_kamion.md#import-spx-včetně-údajů-z-karet-beden).
+The delivery note prints FAUF after `Beleg-Nr.`
 and omits the former container column. Missing values show a warning with an
 option to continue to PDF. See the Czech [truck manual](docs/manual_kamion.md)
 for the workflow and permissions.
